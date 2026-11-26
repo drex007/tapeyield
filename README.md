@@ -68,3 +68,20 @@ Before production deployment, configure and verify:
 After `npm run build`, `dist/` is the complete static artifact and can be uploaded to a DeWEB/circuit container as-is. It has no third-party runtime dependencies and supports deep navigation through URL hashes.
 
 No hosted URL is included because this workspace does not provide a verified X Layer DeWEB deployment credential or production contract configuration.
+
+## Marketplace contract
+
+`contracts/TapeYieldMarketplace.sol` is the first on-chain MVP component. It provides:
+
+- adapter-based TapeOut miner ownership verification;
+- fixed-price ERC-20 rentals with configurable duration bounds;
+- direct, non-custodial payment splitting between miner owners and the treasury;
+- time-limited rental-right records for frontend and strategy integrations;
+- payment-token allowlisting, a fee cap, pausing, ownership rechecks, and reentrancy protection.
+
+The marketplace records rental rights but does not transfer or escrow the underlying TapeOut credential. A production `IMinerOwnershipVerifier` adapter must be implemented after confirming TapeOut's canonical registry ABI and credential identifier format.
+
+```bash
+npm run contracts:compile
+npm run contracts:test
+```
