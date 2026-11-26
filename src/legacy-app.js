@@ -1,5 +1,3 @@
-import "./styles.css";
-
 const miners = [
   { id: "vector", name: "Vector-7", circuit: "CIR-0x8F21", initials: "V7", efficiency: 99.2, hash: 184.6, yield: 22.8, price: 42, duration: 14, model: "fixed", status: "Available", color: "lime" },
   { id: "helix", name: "Helix Prime", circuit: "CIR-0x1A72", initials: "HP", efficiency: 98.7, hash: 156.2, yield: 21.4, price: 39, duration: 7, model: "fixed", status: "Available", color: "cyan" },
@@ -224,6 +222,12 @@ function updateListingPreview() {
   qs("#listing-net").textContent = `${format(gross * .985, 2)} ${unit}`;
 }
 
+let initialized = false;
+
+export function initTapeYield() {
+if (initialized) return;
+initialized = true;
+
 document.addEventListener("click", event => {
   const pageButton = event.target.closest("[data-page]");
   if (pageButton) navigate(pageButton.dataset.page);
@@ -319,3 +323,4 @@ function init() {
 }
 
 init();
+}

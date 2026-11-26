@@ -1,6 +1,6 @@
 # TapeYield
 
-TapeYield is a Vite-powered hackathon frontend for a liquidity and automated-yield layer for TapeOut miners on X Layer. It demonstrates the full product story in a fast static DeWEB bundle:
+TapeYield is a Vite + React hackathon frontend for a liquidity and automated-yield layer for TapeOut miners on X Layer. It demonstrates the full product story in a fast static DeWEB bundle:
 
 - public miner analytics and efficiency ranking;
 - verified rental marketplace with fixed-price and revenue-share terms;
@@ -48,7 +48,7 @@ The frontend deliberately does not invent contract addresses. The demo data and 
 
 | Preview behavior | Production adapter |
 | --- | --- |
-| `miners` and `ownedMiners` in `src/main.js` | X Layer RPC reads for TapeOut processors, credentials, claimable BEM/FAB, and ownership |
+| `miners` and `ownedMiners` in `src/legacy-app.js` | X Layer RPC reads for TapeOut processors, credentials, claimable BEM/FAB, and ownership |
 | `completeTransaction("listing")` | Marketplace contract `list(...)` transaction and receipt confirmation |
 | `completeTransaction("rental")` | Rental/escrow contract transaction with allowance and network checks |
 | `completeTransaction("deposit")` | ERC-20 approval plus vault `deposit(...)`; vault share balance read from chain |

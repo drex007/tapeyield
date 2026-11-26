@@ -33,7 +33,13 @@ async function evaluate(expression) {
 
 await evaluate("localStorage.clear()");
 await call("Page.reload", { ignoreCache: true });
-await new Promise(resolve => setTimeout(resolve, 700));
+let appReady = false;
+for (let attempt = 0; attempt < 20; attempt += 1) {
+  await new Promise(resolve => setTimeout(resolve, 250));
+  appReady = await evaluate("Boolean(document.querySelector('[data-page=\"marketplace\"]') && document.querySelector('#top-miners-body tr'))");
+  if (appReady) break;
+}
+if (!appReady) throw new Error("TapeYield React app did not become ready");
 
 const results = await evaluate(`(async () => {
   const click = selector => document.querySelector(selector).click();
