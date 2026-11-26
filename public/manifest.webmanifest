@@ -1,0 +1,9 @@
+{
+  "name": "TapeYield — TapeOut Yield Layer",
+  "short_name": "TapeYield",
+  "description": "Liquidity and automated yield for TapeOut miners on X Layer.",
+  "start_url": "./#dashboard",
+  "display": "standalone",
+  "background_color": "#070b0a",
+  "theme_color": "#07100d"
+}
