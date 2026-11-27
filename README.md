@@ -85,3 +85,16 @@ The marketplace records rental rights but does not transfer or escrow the underl
 npm run contracts:compile
 npm run contracts:test
 ```
+
+## Yield vault contract
+
+`contracts/TapeYieldVault.sol` is an ERC-4626 vault for the second on-chain MVP component. It provides:
+
+- standard ERC-20 deposits, withdrawals, previews, and transferable vault shares;
+- owner-approved TapeOut miner operators and a separate capital allocator;
+- explicit accounting for deployed principal, returned profit, and reported losses;
+- a capped performance fee charged only on returned profit above unrecovered reported losses;
+- a mandatory idle-liquidity floor, withdrawal limits based on available liquidity, and emergency pausing;
+- strengthened virtual-share protection against empty-vault donation attacks.
+
+Miner allocations are valued at their reported principal until funds are returned or a loss is reported. This makes the allocator, loss reporter, and miner operators trusted operational roles for the MVP; production deployment should assign ownership and allocation permissions to secured multisig or delayed governance accounts and connect only audited TapeOut strategy adapters.
