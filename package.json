@@ -7,12 +7,18 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "check": "node --check src/legacy-app.js && node --check scripts/browser-smoke.mjs",
+    "check": "node --check src/legacy-app.js && node --check scripts/browser-smoke.mjs && node --check scripts/verify-tapeout-rig.mjs && node --check scripts/preflight-xlayer-deployment.mjs",
     "contracts:compile": "hardhat compile",
     "contracts:test": "hardhat test solidity",
-    "contracts:verify-tapeout": "node scripts/verify-tapeout-rig.mjs"
+    "contracts:test:deployment": "hardhat test test/TapeYieldDeployment.ts",
+    "contracts:verify-tapeout": "node scripts/verify-tapeout-rig.mjs",
+    "contracts:preflight:xlayer": "node scripts/preflight-xlayer-deployment.mjs",
+    "contracts:deploy:simulate": "hardhat ignition deploy ignition/modules/TapeYield.ts --parameters ignition/parameters/local.json",
+    "contracts:deploy:xlayer": "hardhat ignition deploy ignition/modules/TapeYield.ts --network xlayer --parameters ignition/parameters/xlayer.json"
   },
   "devDependencies": {
+    "@nomicfoundation/hardhat-ignition-viem": "^3.1.6",
+    "@nomicfoundation/hardhat-node-test-runner": "^3.1.3",
     "@vitejs/plugin-react": "^6.1.2",
     "hardhat": "^3.22.0",
     "vite": "^8.3.8"

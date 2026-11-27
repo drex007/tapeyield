@@ -109,6 +109,34 @@ Hardhat includes a read-only `xlayer` network configured for chain ID `196`. Ove
 npm run contracts:verify-tapeout
 ```
 
+## X Layer deployment
+
+The production deployment is declared in `ignition/modules/TapeYield.ts` using Hardhat Ignition. It deploys the TapeOut adapter, marketplace, and vault; allowlists the selected marketplace payment token; and then transfers marketplace and vault ownership from the deployer to the configured final owner. No private key or production parameter file is committed.
+
+First, simulate the complete deployment and run its state assertions locally:
+
+```bash
+npm run contracts:deploy:simulate
+npm run contracts:test:deployment
+```
+
+For X Layer mainnet, copy `ignition/parameters/xlayer.example.json` to the ignored `ignition/parameters/xlayer.json`, replace every placeholder with a verified address, and provide the deployment key only through the environment:
+
+```bash
+read -rsp "X Layer deployment key: " XLAYER_PRIVATE_KEY
+export XLAYER_PRIVATE_KEY
+npm run contracts:preflight:xlayer
+npm run contracts:deploy:xlayer
+```
+
+The preflight refuses the wrong chain, malformed roles, fee values outside the contracts' safety caps, or token/voucher addresses without deployed code. Hardhat also validates chain ID `196` before signing. Ignition asks for confirmation on a live network and records the deployed addresses, transaction journal, contract artifacts, and build information under `ignition/deployments/chain-196/`. Commit that generated directory after reviewing the deployment so the mainnet record is reproducible.
+
+The deployer needs only enough OKB for deployment gas and does not retain contract ownership after the module finishes. Use a dedicated deployment key, verify all role and token addresses carefully, and remove the key from the shell after deployment:
+
+```bash
+unset XLAYER_PRIVATE_KEY
+```
+
 ## Yield vault contract
 
 `contracts/TapeYieldVault.sol` is an ERC-4626 vault for the second on-chain MVP component. It provides:

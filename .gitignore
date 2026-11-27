@@ -3,4 +3,6 @@ dist/
 .vite/
 artifacts/
 cache/
+ignition/deployments/chain-31337/
+ignition/parameters/xlayer.json
 *.log

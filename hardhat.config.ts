@@ -1,6 +1,9 @@
 import { configVariable, defineConfig } from "hardhat/config";
+import hardhatIgnitionViemPlugin from "@nomicfoundation/hardhat-ignition-viem";
+import hardhatNodeTestRunner from "@nomicfoundation/hardhat-node-test-runner";
 
 export default defineConfig({
+  plugins: [hardhatIgnitionViemPlugin, hardhatNodeTestRunner],
   solidity: {
     version: "0.8.28",
     settings: {
@@ -18,7 +21,7 @@ export default defineConfig({
       url: configVariable("XLAYER_RPC_URL", {
         default: "https://rpc.xlayer.tech"
       }),
-      accounts: []
+      accounts: [configVariable("XLAYER_PRIVATE_KEY")]
     }
   }
 });

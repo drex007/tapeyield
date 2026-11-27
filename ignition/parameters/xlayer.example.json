@@ -1,0 +1,13 @@
+{
+  "TapeYield": {
+    "finalOwner": "REPLACE_WITH_ADMIN_OR_MULTISIG_ADDRESS",
+    "feeRecipient": "REPLACE_WITH_FEE_RECIPIENT_ADDRESS",
+    "allocator": "REPLACE_WITH_ALLOCATOR_ADDRESS",
+    "vaultAsset": "REPLACE_WITH_VERIFIED_X_LAYER_ASSET_ADDRESS",
+    "paymentToken": "REPLACE_WITH_VERIFIED_X_LAYER_PAYMENT_TOKEN_ADDRESS",
+    "rigVoucher": "0x9cfc959cd42B2e1d39a0d850c528210E818AE520",
+    "marketplaceFeeBps": 150,
+    "performanceFeeBps": 750,
+    "minimumIdleBps": 1000
+  }
+}
