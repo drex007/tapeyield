@@ -9,7 +9,8 @@
     "preview": "vite preview",
     "check": "node --check src/legacy-app.js && node --check scripts/browser-smoke.mjs",
     "contracts:compile": "hardhat compile",
-    "contracts:test": "hardhat test solidity"
+    "contracts:test": "hardhat test solidity",
+    "contracts:verify-tapeout": "node scripts/verify-tapeout-rig.mjs"
   },
   "devDependencies": {
     "@vitejs/plugin-react": "^6.1.2",
