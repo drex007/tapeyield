@@ -1,0 +1,55 @@
+{
+  "_format": "hh3-sol-build-info-1",
+  "id": "solc-0_8_28-8dcdd1f709d8f3ba65f4565140b022c71c92bb0d",
+  "solcVersion": "0.8.28",
+  "solcLongVersion": "0.8.28+commit.7893614a",
+  "compilerType": "solc",
+  "toolVersions": {
+    "hardhat": "3.22.0"
+  },
+  "userSourceNameMap": {
+    "contracts/TapeOutRigAdapter.sol": "project/contracts/TapeOutRigAdapter.sol"
+  },
+  "input": {
+    "language": "Solidity",
+    "settings": {
+      "evmVersion": "cancun",
+      "optimizer": {
+        "enabled": true,
+        "runs": 200
+      },
+      "outputSelection": {
+        "*": {
+          "": [
+            "ast"
+          ],
+          "*": [
+            "abi",
+            "evm.bytecode.linkReferences",
+            "evm.bytecode.object",
+            "evm.bytecode.opcodes",
+            "evm.bytecode.sourceMap",
+            "evm.deployedBytecode.immutableReferences",
+            "evm.deployedBytecode.linkReferences",
+            "evm.deployedBytecode.object",
+            "evm.deployedBytecode.opcodes",
+            "evm.deployedBytecode.sourceMap",
+            "evm.methodIdentifiers"
+          ]
+        }
+      },
+      "remappings": []
+    },
+    "sources": {
+      "project/contracts/interfaces/IMinerOwnershipVerifier.sol": {
+        "content": "// SPDX-License-Identifier: MIT\npragma solidity ^0.8.28;\n\n/// @notice Adapter interface between TapeYield and the canonical TapeOut miner registry.\n/// @dev A production adapter must translate TapeOut's credential identifier into bytes32.\ninterface IMinerOwnershipVerifier {\n    function isMinerOwner(address account, bytes32 minerId) external view returns (bool);\n}\n"
+      },
+      "project/contracts/interfaces/ITapeOutRigVoucher.sol": {
+        "content": "// SPDX-License-Identifier: MIT\npragma solidity ^0.8.28;\n\n/// @notice Read-only subset of TapeOut's Rig Voucher contract on X Layer.\n/// @dev A voucher token is the X Layer representation of a TapeOut miner credential.\ninterface ITapeOutRigVoucher {\n    function ownerOf(uint256 tokenId) external view returns (address);\n\n    function rigs(\n        uint256 tokenId\n    ) external view returns (address sourceCircuits, uint64 syncedAt, uint256 sourceCircuitId, uint256 power);\n\n    function marksOf(uint256 tokenId) external view returns (uint256);\n\n    function powerHeld(address account) external view returns (uint256);\n\n    function totalPower() external view returns (uint256);\n\n    function bem() external view returns (address);\n}\n"
+      },
+      "project/contracts/TapeOutRigAdapter.sol": {
+        "content": "// SPDX-License-Identifier: MIT\npragma solidity ^0.8.28;\n\nimport {IMinerOwnershipVerifier} from \"./interfaces/IMinerOwnershipVerifier.sol\";\nimport {ITapeOutRigVoucher} from \"./interfaces/ITapeOutRigVoucher.sol\";\n\n/// @title TapeOut Rig Adapter\n/// @notice Maps TapeYield miner IDs to canonical TapeOut Rig Voucher tokens on X Layer.\n/// @dev A TapeYield miner ID is the voucher token ID left-padded to bytes32.\ncontract TapeOutRigAdapter is IMinerOwnershipVerifier {\n    struct MinerData {\n        uint256 voucherId;\n        address owner;\n        address sourceCircuits;\n        uint64 syncedAt;\n        uint256 sourceCircuitId;\n        uint256 power;\n        uint256 marks;\n        address rewardToken;\n        bool exists;\n        bool credentialDataAvailable;\n        bool marksAvailable;\n        bool rewardTokenAvailable;\n        bool verified;\n        bool efficiencyAvailable;\n        uint256 efficiency;\n        bool claimableRewardsAvailable;\n        uint256 claimableRewards;\n    }\n\n    address public immutable rigVoucher;\n\n    error ZeroAddress();\n\n    constructor(address rigVoucher_) {\n        if (rigVoucher_ == address(0)) revert ZeroAddress();\n        rigVoucher = rigVoucher_;\n    }\n\n    /// @notice Convert an X Layer Rig Voucher token ID into TapeYield's miner ID format.\n    function encodeMinerId(uint256 voucherId) public pure returns (bytes32) {\n        return bytes32(voucherId);\n    }\n\n    /// @notice Recover an X Layer Rig Voucher token ID from a TapeYield miner ID.\n    function decodeMinerId(bytes32 minerId) public pure returns (uint256) {\n        return uint256(minerId);\n    }\n\n    /// @inheritdoc IMinerOwnershipVerifier\n    /// @dev Returns false rather than reverting if the voucher does not exist or its proxy call fails.\n    function isMinerOwner(address account, bytes32 minerId) external view returns (bool) {\n        if (account == address(0)) return false;\n\n        (bool available, address voucherOwner) = _readAddress(\n            abi.encodeCall(ITapeOutRigVoucher.ownerOf, (decodeMinerId(minerId)))\n        );\n        return available && voucherOwner == account;\n    }\n\n    /// @notice Read the canonical data currently exposed for a TapeOut miner credential.\n    /// @dev Unavailable derived metrics are explicit: their value is zero and availability is false.\n    function getMinerData(bytes32 minerId) external view returns (MinerData memory data) {\n        data.voucherId = decodeMinerId(minerId);\n\n        (data.exists, data.owner) = _readAddress(\n            abi.encodeCall(ITapeOutRigVoucher.ownerOf, (data.voucherId))\n        );\n        data.exists = data.exists && data.owner != address(0);\n        if (!data.exists) return data;\n\n        (\n            data.credentialDataAvailable,\n            data.sourceCircuits,\n            data.syncedAt,\n            data.sourceCircuitId,\n            data.power\n        ) = _readRig(data.voucherId);\n\n        (data.marksAvailable, data.marks) = _readUint(\n            abi.encodeCall(ITapeOutRigVoucher.marksOf, (data.voucherId))\n        );\n        (data.rewardTokenAvailable, data.rewardToken) = _readAddress(\n            abi.encodeCall(ITapeOutRigVoucher.bem, ())\n        );\n\n        // \"Verified\" means the canonical voucher has readable, synchronized source-circuit data.\n        data.verified =\n            data.credentialDataAvailable &&\n            data.sourceCircuits != address(0) &&\n            data.syncedAt != 0;\n\n        // The canonical voucher does not expose official efficiency or claimable-reward views.\n        data.efficiencyAvailable = false;\n        data.claimableRewardsAvailable = false;\n    }\n\n    /// @notice Read the aggregate power represented by all X Layer Rig Vouchers.\n    function getTotalPower() external view returns (bool available, uint256 power) {\n        return _readUint(abi.encodeCall(ITapeOutRigVoucher.totalPower, ()));\n    }\n\n    /// @notice Read the aggregate voucher power held by an account.\n    function getAccountPower(address account) external view returns (bool available, uint256 power) {\n        if (account == address(0)) return (false, 0);\n        return _readUint(abi.encodeCall(ITapeOutRigVoucher.powerHeld, (account)));\n    }\n\n    function _readRig(\n        uint256 voucherId\n    ) private view returns (bool, address, uint64, uint256, uint256) {\n        (bool success, bytes memory result) = rigVoucher.staticcall(\n            abi.encodeCall(ITapeOutRigVoucher.rigs, (voucherId))\n        );\n        if (!success || result.length != 128) return (false, address(0), 0, 0, 0);\n\n        uint256 sourceCircuitsWord;\n        uint256 syncedAtWord;\n        uint256 sourceCircuitId;\n        uint256 power;\n        assembly (\"memory-safe\") {\n            sourceCircuitsWord := mload(add(result, 0x20))\n            syncedAtWord := mload(add(result, 0x40))\n            sourceCircuitId := mload(add(result, 0x60))\n            power := mload(add(result, 0x80))\n        }\n\n        if (sourceCircuitsWord > type(uint160).max || syncedAtWord > type(uint64).max) {\n            return (false, address(0), 0, 0, 0);\n        }\n\n        return (\n            true,\n            address(uint160(sourceCircuitsWord)),\n            uint64(syncedAtWord),\n            sourceCircuitId,\n            power\n        );\n    }\n\n    function _readAddress(\n        bytes memory callData\n    ) private view returns (bool available, address value) {\n        (bool success, bytes memory result) = rigVoucher.staticcall(callData);\n        if (!success || result.length != 32) return (false, address(0));\n\n        uint256 word;\n        assembly (\"memory-safe\") {\n            word := mload(add(result, 0x20))\n        }\n        if (word > type(uint160).max) return (false, address(0));\n        return (true, address(uint160(word)));\n    }\n\n    function _readUint(\n        bytes memory callData\n    ) private view returns (bool available, uint256 value) {\n        (bool success, bytes memory result) = rigVoucher.staticcall(callData);\n        if (!success || result.length != 32) return (false, 0);\n\n        assembly (\"memory-safe\") {\n            value := mload(add(result, 0x20))\n        }\n        return (true, value);\n    }\n}\n"
+      }
+    }
+  }
+}
