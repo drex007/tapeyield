@@ -38,7 +38,7 @@ export default function Shell() {
           <div className="protocol-card">
             <div className="protocol-top"><span className="pulse-dot"></span> Protocol live</div>
             <div className="protocol-row"><span>X Layer</span><strong>196</strong></div>
-            <div className="protocol-row"><span>Block</span><strong id="block-number">24,891,204</strong></div>
+            <div className="protocol-row"><span>Block</span><strong id="block-number">—</strong></div>
           </div>
         </div>
       </aside>
@@ -48,9 +48,9 @@ export default function Shell() {
           <button className="mobile-brand" data-page="dashboard" aria-label="Go to dashboard">
             <span className="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>
           </button>
-          <div className="network-pill" title="Connected to X Layer">
+          <div className="network-pill" id="network-pill" title="X Layer mainnet · chain 196">
             <span className="network-orb"></span>
-            <span>X Layer</span>
+            <span id="network-label">X Layer</span>
             <span className="chevron">⌄</span>
           </div>
           <div className="top-actions">
@@ -153,7 +153,7 @@ export default function Shell() {
 
             <div className="integration-strip">
               <span>Powered by</span><strong><i className="tiny-mark"></i> X Layer</strong><strong>TapeOut</strong><strong>TapeSend</strong><strong>TapeKit</strong>
-              <small>On-chain reads simulated in preview</small>
+              <small id="wallet-integration-status">Live wallet connection · contract actions in preview</small>
             </div>
           </section>
 
@@ -181,7 +181,7 @@ export default function Shell() {
               <button className="button primary" data-action="open-listing">List a miner</button>
             </div>
             <div className="empty-wallet-banner" id="miner-wallet-banner">
-              <div><span className="banner-icon">◫</span><div><strong>Connect to view your on-chain assets</strong><p>Demo miners are shown below so you can preview the full owner flow.</p></div></div>
+              <div><span className="banner-icon">◫</span><div><strong>Connect your wallet on X Layer</strong><p>Preview miners remain visible until live rig reads are wired in the next integration step.</p></div></div>
               <button className="button secondary" data-action="connect-wallet">Connect wallet</button>
             </div>
             <div className="owner-summary">
@@ -227,22 +227,22 @@ export default function Shell() {
                 <p className="microcopy">Smart contract risk · Variable yield · No lock-up</p>
               </aside>
             </div>
-            <article className="risk-card"><span>!</span><div><strong>Yield is variable, not guaranteed</strong><p>Projected APY is based on recent verified miner performance. Smart contract, miner downtime, and market risks may cause loss. TapeYield preview transactions are simulated until production contracts are configured.</p></div><button data-page="how">Read risk details</button></article>
+            <article className="risk-card"><span>!</span><div><strong>Yield is variable, not guaranteed</strong><p>Displayed APY and allocation figures are product previews, not verified live performance. Wallet connection is live; contract actions remain disabled until transaction wiring is complete.</p></div><button data-page="how">Read risk details</button></article>
           </section>
 
           <section className="page" id="page-activity" data-title="Activity">
             <div className="page-heading compact-heading"><div><p className="eyebrow">TapeSend feed</p><h1>Activity &amp; notifications</h1><p className="lede">A complete record of rentals, rewards, allocations, and vault events.</p></div><button className="button secondary" id="mark-read">Mark all as read</button></div>
             <div className="activity-layout">
               <div className="activity-feed" id="activity-feed"></div>
-              <aside className="panel tapesend-card"><span className="tapesend-icon">TS</span><h2>TapeSend connected</h2><p>Protocol events are routed directly to your wallet endpoint. No email required.</p><div className="endpoint-row"><span>Endpoint</span><code>0x71d4...9f2a</code></div><div className="endpoint-row"><span>Delivery</span><strong className="lime">Active</strong></div><button className="button secondary wide">Manage preferences</button></aside>
+              <aside className="panel tapesend-card"><span className="tapesend-icon">TS</span><h2>TapeSend preview</h2><p>The activity design is ready; live encrypted delivery will be connected in a later integration step.</p><div className="endpoint-row"><span>Wallet</span><code id="tapesend-endpoint">Not connected</code></div><div className="endpoint-row"><span>Delivery</span><strong id="tapesend-delivery">Preview only</strong></div><button className="button secondary wide" disabled>Preferences coming soon</button></aside>
             </div>
           </section>
 
           <section className="page" id="page-how" data-title="How it works">
             <div className="page-heading compact-heading"><div><p className="eyebrow">Built on X Layer</p><h1>Mining yield, made liquid.</h1><p className="lede">TapeYield connects verified TapeOut mining credentials with renters and passive capital.</p></div></div>
             <div className="how-steps">
-              <article><span>01</span><div className="step-icon">⌁</div><h2>Verify</h2><p>We read miner credentials, circuit status, hashrate, and efficiency directly from X Layer.</p></article>
-              <article><span>02</span><div className="step-icon">◇</div><h2>Allocate</h2><p>Owners list capacity. Renters choose miners, while the vault ranks and allocates automatically.</p></article>
+              <article><span>01</span><div className="step-icon">⌁</div><h2>Verify</h2><p>The deployed adapter reads Rig Voucher ownership, source circuit metadata, raw power, and marks from X Layer.</p></article>
+              <article><span>02</span><div className="step-icon">◇</div><h2>Allocate</h2><p>Owners list capacity and renters choose miners. For the MVP, an authorized allocator manages vault capital.</p></article>
               <article><span>03</span><div className="step-icon">◉</div><h2>Earn</h2><p>Mining rewards flow back on-chain, net of transparent protocol and performance fees.</p></article>
             </div>
             <div className="fees-section">
@@ -272,14 +272,14 @@ export default function Shell() {
       <button className="modal-close" data-action="close-modal" aria-label="Close">×</button>
       <div className="modal-mark"><span className="brand-mark"><i></i><i></i><i></i></span></div>
       <p className="eyebrow">X Layer network</p><h2 id="wallet-modal-title">Connect a wallet</h2><p className="modal-intro">Choose an EVM wallet to access your miners and transact. Browsing is always public.</p>
-      <button className="wallet-option" data-wallet="OKX Wallet"><span className="okx-grid">▦</span><span><strong>OKX Wallet</strong><small>Recommended for X Layer</small></span><i>›</i></button>
-      <button className="wallet-option" data-wallet="Browser Wallet"><span className="fox-icon">◆</span><span><strong>Browser wallet</strong><small>MetaMask or compatible</small></span><i>›</i></button>
+      <button className="wallet-option" data-wallet="okx"><span className="okx-grid">▦</span><span><strong>OKX Wallet</strong><small>Recommended for X Layer</small></span><i>›</i></button>
+      <button className="wallet-option" data-wallet="browser"><span className="fox-icon">◆</span><span><strong>Browser wallet</strong><small>MetaMask or compatible</small></span><i>›</i></button>
       <p className="legal-copy">By connecting, you agree to the Terms and acknowledge protocol risks.</p>
     </section>
 
     <section className="modal wide-modal" id="listing-modal" role="dialog" aria-modal="true" aria-labelledby="listing-title" hidden>
       <button className="modal-close" data-action="close-modal" aria-label="Close">×</button>
-      <p className="eyebrow">Owner flow</p><h2 id="listing-title">List miner for rent</h2><p className="modal-intro">Set terms for temporary access. Your credential stays in the escrow contract until the rental ends.</p>
+      <p className="eyebrow">Owner flow</p><h2 id="listing-title">List miner for rent</h2><p className="modal-intro">Set terms for temporary access. Your credential remains in your wallet while the marketplace records rental rights.</p>
       <form id="listing-form">
         <label className="field"><span>Miner</span><select id="listing-miner"><option>Vector-7 · CIR-0x8F21</option><option>Nebula Core · CIR-0x42C9</option><option>Atlas-11 · CIR-0x77D4</option></select></label>
         <div className="field-row"><label className="field"><span>Pricing model</span><select id="listing-model"><option value="fixed">Fixed price</option><option value="share">Revenue share</option></select></label><label className="field"><span>Duration</span><select defaultValue="14 days"><option>7 days</option><option>14 days</option><option>30 days</option></select></label></div>
@@ -306,7 +306,7 @@ export default function Shell() {
       <label className="amount-input large"><input id="deposit-amount" defaultValue="1,000" inputMode="decimal" aria-label="Deposit amount"/><span>USDT</span></label>
       <div className="deposit-projection"><span>Projected annual yield</span><strong id="deposit-yield">+184.20 USDT</strong><small>At current 18.42% APY · variable</small></div>
       <button className="button primary wide" data-action="confirm-deposit">Connect wallet to deposit</button>
-      <p className="legal-copy">Preview mode uses simulated transactions. No funds will move.</p>
+      <p className="legal-copy">Wallet and X Layer detection are live. Contract transactions are still preview-only, so no funds will move.</p>
     </section>
 
     <div className="toast-region" id="toast-region" aria-live="polite"></div>

@@ -18,7 +18,7 @@ npm install
 npm run dev
 ```
 
-Open the local URL printed by Vite. Wallet and transaction actions run in clearly labelled preview mode; UI state is stored in `localStorage`.
+Open the local URL printed by Vite. Wallet connection is production EIP-1193 behavior: users can choose OKX Wallet or a MetaMask-compatible browser wallet, and the app switches or adds X Layer mainnet (chain ID `196`) when required. Authorized sessions, account changes, network changes, the current block, OKB balance, and USDT0 balance are read from the selected wallet provider. Contract transactions remain clearly labelled preview-only until the next integration step.
 
 The optional browser smoke test in `scripts/browser-smoke.mjs` exercises marketplace filtering, wallet connection, miner listing, rental, vault deposit, and activity updates against a Chrome DevTools session on port 9222 while Vite runs on port 4173.
 
@@ -36,7 +36,7 @@ Vite writes the optimized static artifact to `dist/`.
 
 1. Start on **Dashboard** and call out live miner efficiency, protocol TVL, and the 18.42% projected vault APY.
 2. Open **Marketplace**, filter the listings, and rent a miner.
-3. Connect the simulated OKX Wallet when prompted and confirm the preview rental.
+3. Connect OKX Wallet or a compatible browser wallet, approve X Layer mainnet, and preview the rental.
 4. Open **My miners**, choose **List a miner**, review the 1.5% marketplace fee, and submit.
 5. Open **Auto Vault**, enter a USDT amount, review the variable-yield projection and 7.5% performance fee, then deposit.
 6. Open **Activity** to show the new TapeSend-style protocol events.
@@ -53,7 +53,8 @@ The frontend deliberately does not invent contract addresses. The demo data and 
 | `completeTransaction("rental")` | Rental/escrow contract transaction with allowance and network checks |
 | `completeTransaction("deposit")` | ERC-20 approval plus vault `deposit(...)`; vault share balance read from chain |
 | `activities` | TapeSend endpoint subscription and delivery status |
-| Simulated block counter | X Layer public RPC block subscription or 30–60 second polling |
+| Wallet connection and block/balance display | Live EIP-1193 provider reads on X Layer mainnet |
+| Preview listing/rental/deposit actions | Deployed marketplace and vault transaction calls |
 
 Before production deployment, configure and verify:
 
@@ -63,11 +64,25 @@ Before production deployment, configure and verify:
 - asset decimals, allowance handling, slippage rules, error states, and transaction finality;
 - audited escrow/vault contracts and an explicit emergency withdrawal path.
 
+## Live X Layer configuration
+
+The frontend's checked-in production network and contract configuration lives in `src/xlayer.js`. No private keys are present or required in the browser bundle.
+
+| Component | X Layer mainnet address |
+| --- | --- |
+| TapeOut rig adapter | `0xB3C52E65F2Da4D2700c1e77Da47aC0D875cFB917` |
+| TapeYield marketplace | `0xbCc182bEBb087DE9783E3ABCBd4185a42A86D5Ed` |
+| TapeYield vault | `0x26Eb73E2A477651963780d552b06804094d17c6A` |
+| USDT0 | `0x779Ded0c9e1022225f8E0630b35a9b54bE713736` |
+| TapeOut Rig Voucher | `0x9cfc959cd42B2e1d39a0d850c528210E818AE520` |
+
+Wallet connection never treats a `localStorage` flag as proof of authorization. On reload, the app asks the selected provider for already-authorized accounts using `eth_accounts`; it does not trigger a wallet prompt until the user explicitly connects or switches network.
+
 ## Deployment
 
 After `npm run build`, `dist/` is the complete static artifact and can be uploaded to a DeWEB/circuit container as-is. It has no third-party runtime dependencies and supports deep navigation through URL hashes.
 
-No hosted URL is included because this workspace does not provide a verified X Layer DeWEB deployment credential or production contract configuration.
+No hosted URL is included yet because publishing requires an owner-controlled TapeOut circuit container. The production contract addresses are configured; the final transaction wiring and DeWEB publication are separate commit-sized steps.
 
 ## Marketplace contract
 

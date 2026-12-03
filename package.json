@@ -7,7 +7,7 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "check": "node --check src/legacy-app.js && node --check scripts/browser-smoke.mjs && node --check scripts/verify-tapeout-rig.mjs && node --check scripts/preflight-xlayer-deployment.mjs",
+    "check": "node --check src/xlayer.js && node --check src/legacy-app.js && node --check scripts/browser-smoke.mjs && node --check scripts/verify-tapeout-rig.mjs && node --check scripts/preflight-xlayer-deployment.mjs",
     "contracts:compile": "hardhat compile",
     "contracts:test": "hardhat test solidity",
     "contracts:test:deployment": "hardhat test test/TapeYieldDeployment.ts",

@@ -1,3 +1,14 @@
+import {
+  XLAYER_CHAIN_ID,
+  ensureXLayer,
+  findInjectedProvider,
+  formatUnits,
+  normalizeChainId,
+  readUsdt0Balance,
+  shortAddress,
+  walletErrorMessage
+} from "./xlayer.js";
+
 const miners = [
   { id: "vector", name: "Vector-7", circuit: "CIR-0x8F21", initials: "V7", efficiency: 99.2, hash: 184.6, yield: 22.8, price: 42, duration: 14, model: "fixed", status: "Available", color: "lime" },
   { id: "helix", name: "Helix Prime", circuit: "CIR-0x1A72", initials: "HP", efficiency: 98.7, hash: 156.2, yield: 21.4, price: 39, duration: 7, model: "fixed", status: "Available", color: "cyan" },
@@ -31,8 +42,15 @@ let activities = [
 ];
 
 const state = {
-  connected: localStorage.getItem("tapeyield-connected") === "true",
-  wallet: localStorage.getItem("tapeyield-wallet") || "OKX Wallet",
+  connected: false,
+  account: null,
+  provider: null,
+  providerType: localStorage.getItem("tapeyield-wallet-provider") || null,
+  wallet: null,
+  chainId: null,
+  usdt0Balance: 0n,
+  okbBalance: 0n,
+  listenersProvider: null,
   page: location.hash.replace("#", "") || "dashboard",
   activeMiner: null,
   vaultMode: "deposit"
@@ -109,14 +127,50 @@ function renderActivity() {
 }
 
 function updateWalletUI() {
-  qsa(".wallet-label").forEach(el => el.textContent = state.connected ? "0x71d4…9f2a" : "Connect wallet");
+  const accountLabel = shortAddress(state.account);
+  const walletLabel = state.connected
+    ? accountLabel
+    : state.account
+      ? "Switch to X Layer"
+      : "Connect wallet";
+  const usdt0Balance = state.connected ? formatUnits(state.usdt0Balance, 6) : "0.00";
+
+  qsa(".wallet-label").forEach(el => { el.textContent = walletLabel; });
   qs("#wallet-button").classList.toggle("connected", state.connected);
+  qs("#wallet-button").classList.toggle("wrong-network", Boolean(state.account && !state.connected));
+  qs("#wallet-button").title = state.connected
+    ? `${state.wallet} · ${state.account} · ${formatUnits(state.okbBalance, 18, 4)} OKB`
+    : state.account
+      ? "Switch this wallet to X Layer mainnet"
+      : "Connect OKX Wallet, MetaMask, or another EVM wallet";
   qs("#miner-wallet-banner").classList.toggle("hidden", state.connected);
-  qs("#wallet-balance").textContent = state.connected ? "8,420.68 USDT" : "0.00 USDT";
-  qs("#modal-balance").textContent = state.connected ? "8,420.68 USDT" : "0.00 USDT";
-  qsa('[data-action="quick-vault-action"]').forEach(el => el.textContent = state.connected ? `${state.vaultMode === "deposit" ? "Deposit" : "Withdraw"} USDT` : `Connect wallet to ${state.vaultMode}`);
-  qsa('[data-action="confirm-deposit"]').forEach(el => el.textContent = state.connected ? "Confirm simulated deposit" : "Connect wallet to deposit");
-  qsa('[data-action="confirm-rental"]').forEach(el => el.textContent = state.connected ? "Confirm simulated rental" : "Connect wallet to rent");
+  qs("#wallet-balance").textContent = `${usdt0Balance} USDT0`;
+  qs("#modal-balance").textContent = `${usdt0Balance} USDT0`;
+  qsa('[data-action="quick-vault-action"]').forEach(el => {
+    el.textContent = state.connected
+      ? `Preview ${state.vaultMode} — no funds`
+      : `${state.account ? "Switch network" : "Connect wallet"} to ${state.vaultMode}`;
+  });
+  qsa('[data-action="confirm-deposit"]').forEach(el => {
+    el.textContent = state.connected ? "Preview deposit — no funds" : "Connect wallet to deposit";
+  });
+  qsa('[data-action="confirm-rental"]').forEach(el => {
+    el.textContent = state.connected ? "Preview rental — no funds" : "Connect wallet to rent";
+  });
+
+  const networkPill = qs("#network-pill");
+  networkPill?.classList.toggle("connected", state.connected);
+  networkPill?.classList.toggle("wrong-network", Boolean(state.account && !state.connected));
+  if (qs("#network-label")) {
+    qs("#network-label").textContent = state.connected ? "X Layer" : state.account ? "Wrong network" : "X Layer";
+  }
+  if (qs("#tapesend-endpoint")) qs("#tapesend-endpoint").textContent = accountLabel || "Not connected";
+  if (qs("#tapesend-delivery")) qs("#tapesend-delivery").textContent = "Preview only";
+  if (qs("#wallet-integration-status")) {
+    qs("#wallet-integration-status").textContent = state.connected
+      ? `Wallet live · ${accountLabel}`
+      : "Live wallet connection · contract actions in preview";
+  }
 }
 
 function navigate(page, updateHash = true) {
@@ -143,23 +197,141 @@ function closeModals() {
   document.body.style.overflow = "";
 }
 
-function connectWallet() {
+async function connectWallet() {
   if (state.connected) {
-    showToast("Wallet already connected on X Layer");
+    await refreshWalletData();
+    showToast(`${state.wallet} connected on X Layer`);
     return true;
+  }
+  if (state.account && state.provider) {
+    try {
+      await ensureXLayer(state.provider);
+      state.chainId = XLAYER_CHAIN_ID;
+      state.connected = true;
+      await refreshWalletData();
+      updateWalletUI();
+      showToast("Wallet switched to X Layer mainnet");
+      return true;
+    } catch (error) {
+      showToast(walletErrorMessage(error));
+      return false;
+    }
   }
   openModal("wallet-modal");
   return false;
 }
 
-function completeWallet(name) {
-  state.connected = true;
-  state.wallet = name;
-  localStorage.setItem("tapeyield-connected", "true");
-  localStorage.setItem("tapeyield-wallet", name);
-  closeModals();
+function walletName(providerType) {
+  return providerType === "okx" ? "OKX Wallet" : "Browser Wallet";
+}
+
+function clearWalletState() {
+  state.connected = false;
+  state.account = null;
+  state.chainId = null;
+  state.usdt0Balance = 0n;
+  state.okbBalance = 0n;
   updateWalletUI();
-  showToast(`${name} connected to X Layer`);
+}
+
+async function refreshWalletData() {
+  if (!state.provider || !state.account || !state.connected) return;
+  try {
+    const [usdt0Balance, okbBalance, blockNumber] = await Promise.all([
+      readUsdt0Balance(state.provider, state.account),
+      state.provider.request({ method: "eth_getBalance", params: [state.account, "latest"] }).then(BigInt),
+      state.provider.request({ method: "eth_blockNumber" }).then(BigInt)
+    ]);
+    state.usdt0Balance = usdt0Balance;
+    state.okbBalance = okbBalance;
+    qs("#block-number").textContent = blockNumber.toLocaleString("en-US");
+    qs("#last-updated").textContent = "just now";
+  } catch (error) {
+    console.warn("Unable to refresh X Layer wallet data", error);
+  }
+  updateWalletUI();
+}
+
+function bindProviderListeners(provider) {
+  if (!provider?.on || state.listenersProvider === provider) return;
+  state.listenersProvider = provider;
+  provider.on("accountsChanged", async accounts => {
+    if (!accounts?.length) {
+      clearWalletState();
+      showToast("Wallet disconnected");
+      return;
+    }
+    state.account = accounts[0];
+    state.connected = state.chainId === XLAYER_CHAIN_ID;
+    await refreshWalletData();
+    updateWalletUI();
+  });
+  provider.on("chainChanged", async chainId => {
+    state.chainId = normalizeChainId(chainId);
+    state.connected = Boolean(state.account && state.chainId === XLAYER_CHAIN_ID);
+    if (state.connected) await refreshWalletData();
+    updateWalletUI();
+    showToast(state.connected ? "Connected to X Layer mainnet" : "Switch to X Layer to continue");
+  });
+  provider.on("disconnect", () => clearWalletState());
+}
+
+async function connectSelectedWallet(providerType) {
+  const provider = findInjectedProvider(providerType, window);
+  if (!provider) {
+    showToast(providerType === "okx" ? "OKX Wallet was not detected" : "No compatible browser wallet was detected");
+    return;
+  }
+
+  try {
+    const accounts = await provider.request({ method: "eth_requestAccounts" });
+    if (!accounts?.[0]) throw new Error("Wallet returned no account");
+    await ensureXLayer(provider);
+
+    state.provider = provider;
+    state.providerType = providerType;
+    state.wallet = walletName(providerType);
+    state.account = accounts[0];
+    state.chainId = XLAYER_CHAIN_ID;
+    state.connected = true;
+    localStorage.setItem("tapeyield-wallet-provider", providerType);
+    localStorage.removeItem("tapeyield-connected");
+    localStorage.removeItem("tapeyield-wallet");
+    bindProviderListeners(provider);
+    closeModals();
+    await refreshWalletData();
+    showToast(`${state.wallet} connected to X Layer`);
+  } catch (error) {
+    showToast(walletErrorMessage(error));
+  }
+}
+
+async function restoreWallet() {
+  if (!state.providerType) {
+    updateWalletUI();
+    return;
+  }
+  const provider = findInjectedProvider(state.providerType, window);
+  if (!provider) {
+    updateWalletUI();
+    return;
+  }
+  try {
+    const [accounts, chainId] = await Promise.all([
+      provider.request({ method: "eth_accounts" }),
+      provider.request({ method: "eth_chainId" })
+    ]);
+    state.provider = provider;
+    state.wallet = walletName(state.providerType);
+    state.account = accounts?.[0] || null;
+    state.chainId = normalizeChainId(chainId);
+    state.connected = Boolean(state.account && state.chainId === XLAYER_CHAIN_ID);
+    bindProviderListeners(provider);
+    if (state.connected) await refreshWalletData();
+  } catch (error) {
+    console.warn("Unable to restore wallet session", error);
+  }
+  updateWalletUI();
 }
 
 function showRent(minerId) {
@@ -177,17 +349,17 @@ function completeTransaction(kind) {
   if (!state.connected) { connectWallet(); return; }
   closeModals();
   const messages = {
-    deposit: "Simulated deposit confirmed — vault position created",
-    withdraw: "Simulated withdrawal confirmed — USDT returned to wallet",
-    rental: `${state.activeMiner?.name || "Miner"} rental started in preview mode`,
-    listing: "Miner listing published to the preview marketplace",
-    claim: "Simulated BEM rewards claimed to your wallet"
+    deposit: "Deposit preview complete — no funds moved",
+    withdraw: "Withdrawal preview complete — no funds moved",
+    rental: `${state.activeMiner?.name || "Miner"} rental preview complete — no funds moved`,
+    listing: "Listing preview complete — nothing was submitted on-chain",
+    claim: "Reward claim preview complete — no transaction was submitted"
   };
   showToast(messages[kind]);
-  if (kind === "deposit") activities.unshift({ day: "Today", icon: "◉", title: "Vault deposit confirmed", copy: "Your simulated USDT deposit was allocated across 12 top miners.", time: "now", unread: true });
-  if (kind === "withdraw") activities.unshift({ day: "Today", icon: "↙", title: "Vault withdrawal confirmed", copy: "Your simulated vault shares were redeemed for USDT.", time: "now", unread: true });
-  if (kind === "rental") activities.unshift({ day: "Today", icon: "✓", title: "Miner rental started", copy: `${state.activeMiner.name} is now assigned to your simulated rental position.`, time: "now", unread: true });
-  if (kind === "listing") activities.unshift({ day: "Today", icon: "⌘", title: "Miner listing confirmed", copy: "Your listing is now visible in the preview marketplace.", time: "now", unread: true });
+  if (kind === "deposit") activities.unshift({ day: "Today", icon: "◉", title: "Vault deposit previewed", copy: "Preview only: no USDT0 approval or deposit transaction was submitted.", time: "now", unread: true });
+  if (kind === "withdraw") activities.unshift({ day: "Today", icon: "↙", title: "Vault withdrawal previewed", copy: "Preview only: no vault shares were redeemed.", time: "now", unread: true });
+  if (kind === "rental") activities.unshift({ day: "Today", icon: "✓", title: "Miner rental previewed", copy: `Preview only: ${state.activeMiner.name} was not rented on-chain.`, time: "now", unread: true });
+  if (kind === "listing") activities.unshift({ day: "Today", icon: "⌘", title: "Miner listing previewed", copy: "Preview only: the listing was not published on-chain.", time: "now", unread: true });
   renderActivity();
 }
 
@@ -247,10 +419,10 @@ document.addEventListener("click", event => {
   if (action === "claim-rewards" || action === "claim-single") completeTransaction("claim");
 });
 
-qs("#wallet-button").addEventListener("click", connectWallet);
+qs("#wallet-button").addEventListener("click", () => connectWallet());
 qs("#notifications-button").addEventListener("click", () => navigate("activity"));
 qs("#modal-backdrop").addEventListener("click", closeModals);
-qsa(".wallet-option").forEach(button => button.addEventListener("click", () => completeWallet(button.dataset.wallet)));
+qsa(".wallet-option").forEach(button => button.addEventListener("click", () => connectSelectedWallet(button.dataset.wallet)));
 document.addEventListener("keydown", event => { if (event.key === "Escape") closeModals(); });
 document.addEventListener("keydown", event => {
   const target = event.target.closest?.('[data-rent][tabindex="0"]');
@@ -279,7 +451,7 @@ qsa("[data-quick]").forEach(button => button.addEventListener("click", () => {
   updateVaultPreview();
 }));
 qs("#max-button").addEventListener("click", () => {
-  qs("#vault-quick-amount").value = state.connected ? "8,420.68" : "0";
+  qs("#vault-quick-amount").value = state.connected ? formatUnits(state.usdt0Balance, 6) : "0";
   updateVaultPreview();
 });
 qs("#vault-quick-amount").addEventListener("input", event => updateVaultPreview(event.target));
@@ -311,15 +483,14 @@ function init() {
   renderAllocation();
   renderActivity();
   updateWalletUI();
+  restoreWallet();
   updateVaultPreview();
   updateVaultPreview(qs("#deposit-amount"));
   updateListingPreview();
   navigate(state.page, false);
   setInterval(() => {
-    const block = qs("#block-number");
-    block.textContent = format(Number(block.textContent.replace(/,/g, "")) + 1);
-    qs("#last-updated").textContent = "just now";
-  }, 12000);
+    if (state.connected) refreshWalletData();
+  }, 30000);
 }
 
 init();
