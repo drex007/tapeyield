@@ -1,11 +1,11 @@
 # TapeYield
 
-TapeYield is a Vite + React liquidity and automated-yield MVP for TapeOut miners on X Layer. The static frontend reads the deployed contracts and submits real wallet transactions:
+TapeYield is a Vite + React rental and vault MVP for TapeOut miners on X Layer. The static frontend reads deployed contracts and submits real wallet transactions:
 
 - canonical TapeOut Rig Voucher supply, ownership, power, marks, and synchronization data;
 - a non-custodial fixed-price USDT0 rental marketplace;
 - owner listing and cancellation flows;
-- ERC-4626 Auto Yield Vault deposits, withdrawals, share previews, and accounting;
+- withdrawal support for existing Vault V1 positions and a deployed, deposit-disabled Vault V2 awaiting a real operator;
 - confirmed-session activity with X Layer explorer links;
 - explicit marketplace and performance fees, plus yield-risk disclosures.
 
@@ -38,9 +38,9 @@ Vite writes the optimized static artifact to `dist/`.
 2. Connect OKX Wallet or a compatible browser wallet and approve X Layer mainnet.
 3. Open **My miners**, choose an owned Rig Voucher, set its USDT0 daily rate and rental duration, then create a real listing.
 4. With a different wallet, open **Marketplace**, approve USDT0 when requested, and rent the listing.
-5. Open **Auto Vault**, enter a USDT0 amount, review the ERC-4626 share quote, then deposit or withdraw.
+5. Open **Vault pilot** to show that Vault V2 is deployed but new deposits are deliberately disabled until a real operator is approved; existing V1 withdrawals remain available.
 6. Open **Activity** to show confirmed transactions and their explorer links.
-7. Finish on **How it works** for the X Layer/TapeOut architecture and fee model.
+7. Finish on **How it works** for the X Layer/TapeOut rental architecture and fee model.
 
 ## On-chain integration
 
@@ -54,19 +54,29 @@ Vite writes the optimized static artifact to `dist/`.
 - listing, cancellation, rental, deposit, and withdrawal transactions;
 - one-confirmation receipt handling and explorer links.
 
-The UI intentionally does not display an invented efficiency, APY, or claimable reward amount. The current canonical Rig Voucher and TapeYield contracts do not expose those measurements.
+The UI intentionally does not display an invented efficiency, APY, or claimable reward amount. The current canonical Rig Voucher and TapeYield contracts do not expose those measurements. TapeSend and TapeKit are not represented as live integrations.
 
-## Live X Layer configuration
+## X Layer deployment status
 
 The frontend's checked-in production network and contract configuration lives in `src/xlayer.js`. No private keys are present or required in the browser bundle.
 
-| Component | X Layer mainnet address |
-| --- | --- |
-| TapeOut rig adapter | `0xB3C52E65F2Da4D2700c1e77Da47aC0D875cFB917` |
-| TapeYield marketplace | `0xbCc182bEBb087DE9783E3ABCBd4185a42A86D5Ed` |
-| TapeYield vault | `0x26Eb73E2A477651963780d552b06804094d17c6A` |
-| USDT0 | `0x779Ded0c9e1022225f8E0630b35a9b54bE713736` |
-| TapeOut Rig Voucher | `0x9cfc959cd42B2e1d39a0d850c528210E818AE520` |
+| Component | Status | X Layer mainnet address |
+| --- | --- | --- |
+| TapeOut rig adapter | Live | `0xB3C52E65F2Da4D2700c1e77Da47aC0D875cFB917` |
+| TapeYield marketplace | Live | `0xbCc182bEBb087DE9783E3ABCBd4185a42A86D5Ed` |
+| TapeYield vault V1 | Live; retained for existing withdrawals | `0x26Eb73E2A477651963780d552b06804094d17c6A` |
+| Rental Gate | Live | `0xaCf2D579256c6e897212f24A8653D0f1D56E805F` |
+| TapeYield vault V2 | Live; bootstrap pending, deposits disabled | `0xE79a941203175e2f1715486F0A89afe258379f6B` |
+| USDT0 | Live dependency | `0x779Ded0c9e1022225f8E0630b35a9b54bE713736` |
+| TapeOut Rig Voucher | Live dependency | `0x9cfc959cd42B2e1d39a0d850c528210E818AE520` |
+
+Remediation deployment evidence: [Rental Gate transaction](https://www.okx.com/web3/explorer/xlayer/tx/0x4166db185c200da2fca9ce9603e36fcbe16cb88df3e87ae015abb96de0f67bac) and [Vault V2 transaction](https://www.okx.com/web3/explorer/xlayer/tx/0x67f207e7a5794450ceac9835cc75837e00b6359868b3c78e19c29967b3807795).
+
+Rental Gate and Vault V2 are deployed on X Layer. The checked-in frontend enables Rental Gate by default. TapeYield currently operates as a marketplace-first pilot: Vault V2 deposits remain disabled until the owner configures a genuine operator and calls `finalizeBootstrap`. The frontend reads Vault V1 only to preserve withdrawal access for any existing position. After a future activation, select Vault V2 at build time:
+
+```bash
+export VITE_TAPEYIELD_VAULT_V2_ADDRESS=0xE79a941203175e2f1715486F0A89afe258379f6B
+```
 
 Wallet connection never treats a `localStorage` flag as proof of authorization. On reload, the app asks the selected provider for already-authorized accounts using `eth_accounts`; it does not trigger a wallet prompt until the user explicitly connects or switches network.
 
@@ -102,6 +112,10 @@ The publisher uploads all `dist/` files to X Layer's `SiteRegistry` at `0xd6EFb7
 - payment-token allowlisting, a fee cap, pausing, ownership rechecks, and reentrancy protection.
 
 The marketplace records rental rights but does not transfer or escrow the underlying TapeOut credential.
+
+## Rental access gate
+
+`contracts/TapeYieldRentalGate.sol` consumes the marketplace's `isRentedTo` result. An active renter can submit a replay-protected workload commitment, and only the current canonical Rig Voucher owner can complete it. This creates an enforceable TapeYield renter-to-operator workflow without claiming to modify TapeOut's native miner permissions. The frontend reveals the usage action only to the active renter after a gate address is configured.
 
 ```bash
 npm run contracts:compile
@@ -159,6 +173,39 @@ The deployer needs only enough OKB for deployment gas and does not retain contra
 unset XLAYER_PRIVATE_KEY
 ```
 
+### Remediation deployment and production cutover
+
+Rental Gate and Vault V2 are deployed together by `ignition/modules/TapeYieldRemediation.ts`. The `finalOwner` must be separate from the operational roles and should preferably be a multisig. Using separate allocator and loss-reporter wallets is recommended; combining those two operational roles is supported but concentrates both capabilities in one wallet and produces a preflight warning. The fee recipient may be the treasury multisig. Never reuse a private key that has appeared in chat, source control, or shell history.
+
+Create the ignored production parameter file and replace all four role placeholders with public addresses:
+
+```bash
+cp ignition/parameters/remediation.xlayer.example.json ignition/parameters/remediation.xlayer.json
+```
+
+Then run the checks and deploy from the same secured terminal session:
+
+```bash
+npm run contracts:test
+npm run contracts:test:deployment
+read -rsp "X Layer deployment key: " XLAYER_PRIVATE_KEY
+export XLAYER_PRIVATE_KEY
+npm run contracts:preflight:remediation:xlayer
+npm run contracts:deploy:remediation:xlayer
+unset XLAYER_PRIVATE_KEY
+```
+
+The remediation deployment completed on X Layer with Rental Gate at `0xaCf2D579256c6e897212f24A8653D0f1D56E805F` and Vault V2 at `0xE79a941203175e2f1715486F0A89afe258379f6B`. Through the configured owner, approve the initial operators with `bootstrapMinerOperator`, verify every role and limit on the explorer, and call `finalizeBootstrap` once. Deposits remain disabled until bootstrap is finalized.
+
+Switch the production frontend only after that activation succeeds:
+
+```bash
+export VITE_TAPEYIELD_VAULT_V2_ADDRESS=0xE79a941203175e2f1715486F0A89afe258379f6B
+npm run deweb:check
+```
+
+Publish that exact `dist/` build using the DeWEB instructions above. Preserve explorer links for the deployment, a listing, rental, usage request and completion, Vault V2 deposit and withdrawal, and the DeWEB file transactions. The complete owner checklist is in `docs/MAINNET-CUTOVER.md`.
+
 ## Yield vault contract
 
 `contracts/TapeYieldVault.sol` is an ERC-4626 vault for the second on-chain MVP component. It provides:
@@ -171,3 +218,16 @@ unset XLAYER_PRIVATE_KEY
 - strengthened virtual-share protection against empty-vault donation attacks.
 
 Miner allocations are valued at their reported principal until funds are returned or a loss is reported. This makes the allocator, loss reporter, and miner operators trusted operational roles for the MVP; production deployment should assign ownership and allocation permissions to secured multisig or delayed governance accounts and connect only audited TapeOut strategy adapters.
+
+## Hardened Vault V2
+
+`contracts/TapeYieldVaultV2.sol` is the production-hardening path for new deposits. It adds:
+
+- two-step multisig-compatible ownership;
+- separate allocator and loss-reporter roles, with evidence-backed losses requiring delayed multisig execution;
+- delayed changes to the allocator, loss reporter, fee recipient, and miner operators;
+- protocol-wide and per-miner allocation caps;
+- a bootstrap phase in which deposits stay disabled until initial setup is finalized;
+- the existing idle-liquidity, loss-offset, fee-cap, pause, and virtual-share protections.
+
+Deploy the remediation module locally with `npm run contracts:deploy:remediation:simulate`. For X Layer, copy `ignition/parameters/remediation.xlayer.example.json` to the ignored `remediation.xlayer.json`, use distinct secured role addresses, and run `npm run contracts:deploy:remediation:xlayer` from a secured signing environment. See `docs/MAINNET-CUTOVER.md` before enabling the V2 address in the frontend.

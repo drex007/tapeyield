@@ -8,11 +8,12 @@ import {Pausable} from "@openzeppelin/contracts/utils/Pausable.sol";
 import {ReentrancyGuard} from "@openzeppelin/contracts/utils/ReentrancyGuard.sol";
 
 import {IMinerOwnershipVerifier} from "./interfaces/IMinerOwnershipVerifier.sol";
+import {IRentalRights} from "./interfaces/IRentalRights.sol";
 
 /// @title TapeYield Marketplace
 /// @notice Non-custodial fixed-price rental registry for verified TapeOut miners.
 /// @dev The contract records rental rights but does not transfer the underlying miner credential.
-contract TapeYieldMarketplace is Ownable, Pausable, ReentrancyGuard {
+contract TapeYieldMarketplace is IRentalRights, Ownable, Pausable, ReentrancyGuard {
     using SafeERC20 for IERC20;
 
     uint16 public constant BPS_DENOMINATOR = 10_000;
@@ -252,7 +253,7 @@ contract TapeYieldMarketplace is Ownable, Pausable, ReentrancyGuard {
         );
     }
 
-    function isRentedTo(bytes32 minerId, address account) external view returns (bool) {
+    function isRentedTo(bytes32 minerId, address account) external view override returns (bool) {
         uint256 rentalId = currentRentalIdByMiner[minerId];
         if (rentalId == 0) return false;
         Rental storage rental = rentals[rentalId];

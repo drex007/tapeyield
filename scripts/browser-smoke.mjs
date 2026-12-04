@@ -10,6 +10,7 @@ import { TAPEYIELD_CONTRACTS } from "../src/xlayer.js";
 
 const ACCOUNT = "0x71d4000000000000000000000000000000009f2a";
 const OTHER_ACCOUNT = "0x82d4000000000000000000000000000000008e3b";
+const PREVIEW_URL = process.env.TAPEYIELD_PREVIEW_URL || "http://127.0.0.1:4173";
 const HASH = `0x${"ab".repeat(32)}`;
 const ZERO = "0x0000000000000000000000000000000000000000";
 const minerResult = voucherId => encodeFunctionResult({
@@ -64,7 +65,7 @@ const callResults = {
 };
 
 const targets = await fetch("http://127.0.0.1:9222/json").then(r => r.json());
-const page = targets.find(target => target.type === "page" && target.url.startsWith("http://127.0.0.1:4173"));
+const page = targets.find(target => target.type === "page" && target.url.startsWith(PREVIEW_URL));
 if (!page) throw new Error("TapeYield preview target not found");
 
 const socket = new WebSocket(page.webSocketDebuggerUrl);
@@ -192,7 +193,7 @@ const results = await evaluate(`(async () => {
   }
   const walletConnected = document.querySelector('#wallet-button').classList.contains('connected') && document.querySelector('.wallet-label').textContent.includes('0x71d4');
   const xLayerSelected = window.__walletRequests.some(request => request.method === 'wallet_switchEthereumChain' && request.params[0].chainId === '0xc4');
-  const liveBalanceRead = document.querySelector('#wallet-balance').textContent === '8,420.68 USDT0';
+  const liveBalanceRead = document.querySelector('#wallet-balance').textContent === '500.00 USDT0';
   const liveBlockRead = document.querySelector('#block-number').textContent === '77,527,808';
   const liveContractData = document.querySelector('#metric-tvl').textContent === '2,500.00 USDT0' && document.querySelector('#market-count').textContent === '1';
 
@@ -212,16 +213,15 @@ const results = await evaluate(`(async () => {
   for (let attempt = 0; attempt < 40 && document.querySelector('#activity-feed .activity-copy strong')?.textContent !== 'Miner rental started'; attempt += 1) await new Promise(resolve => setTimeout(resolve, 50));
   const rentalCreated = document.querySelector('#activity-feed .activity-copy strong')?.textContent === 'Miner rental started';
 
-  click('[data-action="open-deposit"]');
-  const depositModalOpened = visible('#deposit-modal');
-  click('[data-action="confirm-deposit"]');
-  for (let attempt = 0; attempt < 40 && document.querySelector('#activity-feed .activity-copy strong')?.textContent !== 'Vault deposit confirmed'; attempt += 1) await new Promise(resolve => setTimeout(resolve, 50));
-  const depositCreated = document.querySelector('#activity-feed .activity-copy strong')?.textContent === 'Vault deposit confirmed';
+  click('[data-page="vault"]');
+  const vaultDepositsDisabled = document.querySelector('[data-vault-tab="deposit"]').disabled
+    && document.querySelector('[data-action="confirm-deposit"]').disabled
+    && document.querySelector('#page-vault h1').textContent.includes('not open');
 
   click('[data-page="activity"]');
   const activityOpened = document.querySelector('#page-activity').classList.contains('active');
-  const hasNewEvents = document.querySelectorAll('#activity-feed .activity-item').length === 3;
-  return { marketOpened, searchFiltered, walletModalOpened, walletConnected, xLayerSelected, liveBalanceRead, liveBlockRead, liveContractData, listingModalOpened, listingCreated, rentalModalOpened, rentalCreated, depositModalOpened, depositCreated, activityOpened, hasNewEvents };
+  const hasNewEvents = document.querySelectorAll('#activity-feed .activity-item').length === 2;
+  return { marketOpened, searchFiltered, walletModalOpened, walletConnected, xLayerSelected, liveBalanceRead, liveBlockRead, liveContractData, listingModalOpened, listingCreated, rentalModalOpened, rentalCreated, vaultDepositsDisabled, activityOpened, hasNewEvents };
 })()`);
 
 socket.close();

@@ -1,5 +1,7 @@
 {
   "TapeYield#TapeOutRigAdapter": "0xB3C52E65F2Da4D2700c1e77Da47aC0D875cFB917",
   "TapeYield#TapeYieldVault": "0x26Eb73E2A477651963780d552b06804094d17c6A",
-  "TapeYield#TapeYieldMarketplace": "0xbCc182bEBb087DE9783E3ABCBd4185a42A86D5Ed"
+  "TapeYield#TapeYieldMarketplace": "0xbCc182bEBb087DE9783E3ABCBd4185a42A86D5Ed",
+  "TapeYieldRemediation#TapeYieldRentalGate": "0xaCf2D579256c6e897212f24A8653D0f1D56E805F",
+  "TapeYieldRemediation#TapeYieldVaultV2": "0xE79a941203175e2f1715486F0A89afe258379f6B"
 }

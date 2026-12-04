@@ -5,4 +5,5 @@ artifacts/
 cache/
 ignition/deployments/chain-31337/
 ignition/parameters/xlayer.json
+ignition/parameters/remediation.xlayer.json
 *.log

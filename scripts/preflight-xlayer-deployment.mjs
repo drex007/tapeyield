@@ -63,6 +63,11 @@ for (const name of [
   validateAddress(name, parameters[name]);
 }
 
+assert(
+  parameters.finalOwner.toLowerCase() !== parameters.allocator.toLowerCase(),
+  "finalOwner and allocator must be separate secured addresses"
+);
+
 validateInteger("marketplaceFeeBps", parameters.marketplaceFeeBps, 0, 1_000);
 validateInteger("performanceFeeBps", parameters.performanceFeeBps, 0, 2_000);
 validateInteger("minimumIdleBps", parameters.minimumIdleBps, 500, 10_000);

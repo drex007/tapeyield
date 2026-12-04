@@ -13,10 +13,19 @@ export const XLAYER_NETWORK = Object.freeze({
   blockExplorerUrls: ["https://www.okx.com/web3/explorer/xlayer"]
 });
 
+const env = import.meta.env || {};
+const addressOr = (value, fallback) => /^0x[0-9a-fA-F]{40}$/.test(value || "") ? value : fallback;
+
+export const TAPEYIELD_FEATURES = Object.freeze({
+  vaultDeposits: false
+});
+
 export const TAPEYIELD_CONTRACTS = Object.freeze({
   rigAdapter: "0xB3C52E65F2Da4D2700c1e77Da47aC0D875cFB917",
   marketplace: "0xbCc182bEBb087DE9783E3ABCBd4185a42A86D5Ed",
-  vault: "0x26Eb73E2A477651963780d552b06804094d17c6A",
+  rentalGate: addressOr(env.VITE_TAPEYIELD_RENTAL_GATE_ADDRESS, "0xaCf2D579256c6e897212f24A8653D0f1D56E805F"),
+  vault: addressOr(env.VITE_TAPEYIELD_VAULT_V2_ADDRESS, "0x26Eb73E2A477651963780d552b06804094d17c6A"),
+  vaultV2: "0xE79a941203175e2f1715486F0A89afe258379f6B",
   usdt0: "0x779Ded0c9e1022225f8E0630b35a9b54bE713736",
   tapeOutRigVoucher: "0x9cfc959cd42B2e1d39a0d850c528210E818AE520"
 });

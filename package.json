@@ -7,8 +7,9 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
+    "video:render": "node scripts/render-product-video.mjs",
     "smoke:browser": "node scripts/browser-smoke.mjs",
-    "check": "node --check src/xlayer.js && node --check src/contracts.js && node --check src/legacy-app.js && node --check scripts/browser-smoke.mjs && node --check scripts/check-deweb-build.mjs && node --check scripts/publish-deweb.mjs && node --check scripts/verify-tapeout-rig.mjs && node --check scripts/preflight-xlayer-deployment.mjs",
+    "check": "node --check src/xlayer.js && node --check src/contracts.js && node --check src/legacy-app.js && node --check scripts/browser-smoke.mjs && node --check scripts/check-deweb-build.mjs && node --check scripts/publish-deweb.mjs && node --check scripts/verify-tapeout-rig.mjs && node --check scripts/preflight-xlayer-deployment.mjs && node --check scripts/preflight-remediation-deployment.mjs",
     "deweb:check": "npm run build && node scripts/check-deweb-build.mjs",
     "deweb:publish": "node scripts/publish-deweb.mjs",
     "contracts:compile": "hardhat compile",
@@ -16,8 +17,11 @@
     "contracts:test:deployment": "hardhat test test/TapeYieldDeployment.ts",
     "contracts:verify-tapeout": "node scripts/verify-tapeout-rig.mjs",
     "contracts:preflight:xlayer": "node scripts/preflight-xlayer-deployment.mjs",
+    "contracts:preflight:remediation:xlayer": "node scripts/preflight-remediation-deployment.mjs",
     "contracts:deploy:simulate": "hardhat ignition deploy ignition/modules/TapeYield.ts --parameters ignition/parameters/local.json",
-    "contracts:deploy:xlayer": "hardhat ignition deploy ignition/modules/TapeYield.ts --network xlayer --parameters ignition/parameters/xlayer.json"
+    "contracts:deploy:xlayer": "hardhat ignition deploy ignition/modules/TapeYield.ts --network xlayer --parameters ignition/parameters/xlayer.json",
+    "contracts:deploy:remediation:simulate": "hardhat ignition deploy ignition/modules/TapeYieldRemediation.ts --parameters ignition/parameters/remediation.local.json",
+    "contracts:deploy:remediation:xlayer": "hardhat ignition deploy ignition/modules/TapeYieldRemediation.ts --network xlayer --parameters ignition/parameters/remediation.xlayer.json"
   },
   "devDependencies": {
     "@nomicfoundation/hardhat-ignition-viem": "^3.1.6",

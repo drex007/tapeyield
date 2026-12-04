@@ -12,10 +12,13 @@ import {
   readMarketplaceListings,
   readNetworkMiners,
   readProtocolSnapshot,
+  requestMinerUsage,
   rentMarketplaceListing,
   withdrawFromVault
 } from "./contracts.js";
 import {
+  TAPEYIELD_CONTRACTS,
+  TAPEYIELD_FEATURES,
   XLAYER_CHAIN_ID,
   ensureXLayer,
   findInjectedProvider,
@@ -38,7 +41,8 @@ const state = {
   listenersProvider: null,
   page: location.hash.replace("#", "") || "dashboard",
   activeListing: null,
-  vaultMode: "deposit",
+  activeUsageListing: null,
+  vaultMode: "withdraw",
   protocol: null,
   accountData: null,
   networkMiners: [],
@@ -123,7 +127,20 @@ function renderMarket() {
       <div class="market-card-head">${minerAvatar(miner)}<div><h3>${miner.name}</h3><p>${miner.circuit} · X Layer</p></div><span class="verified-tick">${miner.verified ? "✓ Verified" : "Data unavailable"}</span></div>
       <div class="market-card-metrics"><div><span>Raw power</span><strong>${powerLabel(miner.power)}</strong></div><div><span>Marks</span><strong>${miner.marksAvailable ? miner.marks.toLocaleString("en-US") : "—"}</strong></div><div><span>Status</span><strong class="lime">${minerStatus(miner)}</strong></div></div>
       <div class="rent-terms"><span>Daily rate<strong>${formatUsdt(miner.dailyRate)} USDT0</strong><small>${miner.minRentalDays}–${miner.maxRentalDays} day term</small></span><b class="model-chip">Fixed price</b></div>
-      <button class="button secondary" data-rent="${miner.listingId}" ${miner.isRented ? "disabled" : ""}>${miner.isRented ? "Currently rented" : "View &amp; rent"}</button>
+      ${(() => {
+        const rentedByConnectedWallet = Boolean(
+          miner.isRented &&
+          state.account &&
+          miner.rental?.renter?.toLowerCase() === state.account.toLowerCase()
+        );
+        if (rentedByConnectedWallet && TAPEYIELD_CONTRACTS.rentalGate) {
+          return `<button class="button primary" data-use-miner="${miner.listingId}">Request miner usage</button>`;
+        }
+        if (rentedByConnectedWallet) {
+          return `<button class="button secondary" disabled>Usage gate deployment pending</button>`;
+        }
+        return `<button class="button secondary" data-rent="${miner.listingId}" ${miner.isRented ? "disabled" : ""}>${miner.isRented ? "Currently rented" : "View &amp; rent"}</button>`;
+      })()}
     </article>`).join("") : `<div class="empty-state market-empty"><strong>No active on-chain listings match</strong><p>Listings created through the TapeYield marketplace will appear here after confirmation.</p></div>`;
 
   const rates = state.listings.map(item => item.dailyRate);
@@ -228,13 +245,21 @@ function updateWalletUI() {
   qs('[data-action="quick-vault-action"]').textContent = state.connected
     ? `${state.vaultMode === "deposit" ? "Deposit" : "Withdraw"} USDT0`
     : `${state.account ? "Switch network" : "Connect wallet"} to ${state.vaultMode}`;
-  qs('[data-action="confirm-deposit"]').textContent = state.connected ? "Deposit USDT0" : "Connect wallet to deposit";
+  qs('[data-action="confirm-deposit"]').textContent = TAPEYIELD_FEATURES.vaultDeposits
+    ? state.connected ? "Deposit USDT0" : "Connect wallet to deposit"
+    : "Deposits disabled — operator onboarding pending";
   qs('[data-action="confirm-rental"]').textContent = state.connected ? "Rent on X Layer" : "Connect wallet to rent";
+  qs('[data-action="confirm-usage"]').textContent = state.connected ? "Submit gated request" : "Connect wallet to request usage";
+  if (!TAPEYIELD_FEATURES.vaultDeposits) {
+    qsa('[data-vault-tab="deposit"], [data-action="confirm-deposit"], [data-action="open-deposit"]').forEach(element => {
+      element.disabled = true;
+    });
+  }
   const networkPill = qs("#network-pill");
   networkPill?.classList.toggle("connected", state.connected);
   networkPill?.classList.toggle("wrong-network", Boolean(state.account && !state.connected));
   qs("#network-label").textContent = state.connected ? "X Layer" : state.account ? "Wrong network" : "X Layer";
-  qs("#tapesend-endpoint").textContent = accountLabel || "Not connected";
+  qs("#activity-wallet").textContent = accountLabel || "Not connected";
   qs("#wallet-integration-status").textContent = state.connected ? `On-chain actions live · ${accountLabel}` : "Live X Layer reads · connect to transact";
   updateAccountUI();
 }
@@ -288,7 +313,7 @@ function addTransactionActivity(icon, title, copy, hash) {
 async function withTransaction(label, operation, onSuccess) {
   if (state.busy) return;
   state.busy = true;
-  qsa("button").forEach(button => { if (button.matches('[data-action="confirm-deposit"], [data-action="confirm-rental"], [data-action="quick-vault-action"], #listing-form button[type="submit"]')) button.disabled = true; });
+  qsa("button").forEach(button => { if (button.matches('[data-action="confirm-deposit"], [data-action="confirm-rental"], [data-action="confirm-usage"], [data-action="quick-vault-action"], #listing-form button[type="submit"]')) button.disabled = true; });
   try {
     await ensureXLayer(state.provider);
     state.chainId = XLAYER_CHAIN_ID;
@@ -303,7 +328,8 @@ async function withTransaction(label, operation, onSuccess) {
     showToast(transactionError(error), "error");
   } finally {
     state.busy = false;
-    qsa("button").forEach(button => { if (button.matches('[data-action="confirm-deposit"], [data-action="confirm-rental"], [data-action="quick-vault-action"], #listing-form button[type="submit"]')) button.disabled = false; });
+    qsa("button").forEach(button => { if (button.matches('[data-action="confirm-deposit"], [data-action="confirm-rental"], [data-action="confirm-usage"], [data-action="quick-vault-action"], #listing-form button[type="submit"]')) button.disabled = false; });
+    updateWalletUI();
   }
 }
 
@@ -474,6 +500,27 @@ function showRent(listingId) {
   updateWalletUI();
 }
 
+async function showUsage(listingId) {
+  if (!await requireWallet()) return;
+  const listing = state.listings.find(item => item.listingId === BigInt(listingId));
+  const isActiveRenter = Boolean(
+    listing?.isRented &&
+    listing.rental?.renter?.toLowerCase() === state.account?.toLowerCase()
+  );
+  if (!isActiveRenter) {
+    showToast("This wallet does not hold the active rental for that miner", "error");
+    return;
+  }
+  if (!TAPEYIELD_CONTRACTS.rentalGate) {
+    showToast("The rental access gate is awaiting mainnet deployment", "error");
+    return;
+  }
+  state.activeUsageListing = listing;
+  qs("#usage-miner-name").textContent = listing.name;
+  qs("#usage-workload-reference").value = "";
+  openModal("usage-modal");
+}
+
 function updateRentalPreview() {
   if (!state.activeListing) return;
   const days = Number(qs("#rent-duration").value || 0);
@@ -542,7 +589,33 @@ async function submitRental() {
   }), result => addTransactionActivity("✓", "Miner rental started", `${listing.name} was rented for ${durationDays} days.`, result.hash));
 }
 
+async function submitUsage() {
+  if (!await requireWallet() || !state.activeUsageListing) return;
+  const workloadReference = qs("#usage-workload-reference").value.trim();
+  if (workloadReference.length < 4) {
+    showToast("Enter a workload reference of at least 4 characters", "error");
+    return;
+  }
+  const listing = state.activeUsageListing;
+  await withTransaction("Usage request", onProgress => requestMinerUsage({
+    provider: state.provider,
+    account: state.account,
+    listing,
+    workloadReference,
+    onProgress
+  }), result => addTransactionActivity(
+    "⌁",
+    "Renter usage requested",
+    `${listing.name} accepted a renter-only workload commitment.`,
+    result.hash
+  ));
+}
+
 async function submitVault(mode, source) {
+  if (mode === "deposit" && !TAPEYIELD_FEATURES.vaultDeposits) {
+    showToast("Vault V2 deposits will open after a real miner operator is approved", "error");
+    return;
+  }
   if (!await requireWallet()) return;
   let amount;
   try {
@@ -614,6 +687,8 @@ export function initTapeYield() {
     if (pageButton) navigate(pageButton.dataset.page);
     const rentButton = event.target.closest("[data-rent]");
     if (rentButton) showRent(rentButton.dataset.rent);
+    const usageButton = event.target.closest("[data-use-miner]");
+    if (usageButton) await showUsage(usageButton.dataset.useMiner);
     const listButton = event.target.closest("[data-list-miner]");
     if (listButton) await openListing(listButton.dataset.listMiner);
     const cancelButton = event.target.closest("[data-cancel-listing]");
@@ -622,11 +697,15 @@ export function initTapeYield() {
     if (!action) return;
     if (action === "close-modal") closeModals();
     if (action === "connect-wallet") await connectWallet();
-    if (action === "open-deposit") { openModal("deposit-modal"); updateWalletUI(); await updateVaultPreview(qs("#deposit-amount")); }
+    if (action === "open-deposit") {
+      if (!TAPEYIELD_FEATURES.vaultDeposits) showToast("Vault deposits are not open during the marketplace-first pilot", "error");
+      else { openModal("deposit-modal"); updateWalletUI(); await updateVaultPreview(qs("#deposit-amount")); }
+    }
     if (action === "open-listing") await openListing();
     if (action === "confirm-deposit") await submitVault("deposit", qs("#deposit-amount"));
     if (action === "quick-vault-action") await submitVault(state.vaultMode, qs("#vault-quick-amount"));
     if (action === "confirm-rental") await submitRental();
+    if (action === "confirm-usage") await submitUsage();
   });
 
   qs("#wallet-button").addEventListener("click", connectWallet);
@@ -652,6 +731,7 @@ export function initTapeYield() {
   qs("#market-sort").addEventListener("change", renderMarket);
 
   qsa("[data-vault-tab]").forEach(button => button.addEventListener("click", async () => {
+    if (button.dataset.vaultTab === "deposit" && !TAPEYIELD_FEATURES.vaultDeposits) return;
     state.vaultMode = button.dataset.vaultTab;
     qsa("[data-vault-tab]").forEach(element => element.classList.toggle("active", element === button));
     updateWalletUI();

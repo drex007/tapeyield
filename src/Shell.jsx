@@ -18,7 +18,7 @@ export default function Shell() {
             <span className="nav-icon" aria-hidden="true">◇</span> Marketplace
           </button>
           <button className="nav-item" data-page="vault">
-            <span className="nav-icon" aria-hidden="true">◉</span> Auto Vault
+            <span className="nav-icon" aria-hidden="true">◉</span> Vault pilot
           </button>
           <p className="nav-label">Portfolio</p>
           <button className="nav-item" data-page="miners">
@@ -71,11 +71,11 @@ export default function Shell() {
               <div>
                 <p className="eyebrow">TapeOut yield layer</p>
                 <h1>Put every hash to work.</h1>
-                <p className="lede">Rent verified mining power or earn optimized yield without managing a single circuit.</p>
+                <p className="lede">List and rent verified TapeOut miner access with USDT0 settlement on X Layer.</p>
               </div>
               <div className="heading-actions">
                 <button className="button secondary" data-page="marketplace">Explore miners</button>
-                <button className="button primary" data-action="open-deposit">Deposit &amp; earn</button>
+                <button className="button primary" data-page="miners">List your miner</button>
               </div>
             </div>
 
@@ -89,9 +89,9 @@ export default function Shell() {
                 </div>
               </article>
               <article className="metric-card">
-                <div className="metric-label">Total value locked</div>
+                <div className="metric-label">Vault V1 assets</div>
                 <div className="metric-value" id="metric-tvl">—</div>
-                <div className="metric-foot"><span>ERC-4626 total assets</span></div>
+                <div className="metric-foot"><span>Legacy withdrawals only</span></div>
                 <div className="mini-bars" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
               </article>
               <article className="metric-card">
@@ -124,8 +124,8 @@ export default function Shell() {
 
               <article className="panel vault-spotlight">
                 <div className="panel-head">
-                  <div><p className="eyebrow">One-click strategy</p><h2>Auto Yield Vault</h2></div>
-                  <span className="verified-chip">✓ Verified</span>
+                  <div><p className="eyebrow">Deployed pilot</p><h2>Vault V2</h2></div>
+                  <span className="verified-chip">Onboarding</span>
                 </div>
                 <div className="allocation-orbit" aria-label="Vault allocation visualization">
                   <div className="orbit-center"><strong data-vault-total-assets>—</strong><span>Total assets</span></div>
@@ -138,8 +138,8 @@ export default function Shell() {
                   <div><span>Idle liquidity</span><strong data-vault-liquidity>—</strong></div>
                   <div><span>Yield/APY</span><strong>Not reported</strong></div>
                 </div>
-                <button className="button primary wide" data-action="open-deposit">Start earning</button>
-                <p className="microcopy">Withdraw anytime · Yield varies with mining performance</p>
+                <button className="button secondary wide" data-page="vault">View vault status</button>
+                <p className="microcopy">New deposits disabled until a real miner operator is approved</p>
               </article>
             </div>
 
@@ -152,14 +152,14 @@ export default function Shell() {
             </article>
 
             <div className="integration-strip">
-              <span>Powered by</span><strong><i className="tiny-mark"></i> X Layer</strong><strong>TapeOut</strong><strong>TapeSend</strong><strong>TapeKit</strong>
+              <span>Integrated with</span><strong><i className="tiny-mark"></i> X Layer</strong><strong>TapeOut Rig Voucher</strong><strong>USDT0</strong>
               <small id="wallet-integration-status">Live X Layer reads · connect to transact</small>
             </div>
           </section>
 
           <section className="page" id="page-marketplace" data-title="Marketplace">
             <div className="page-heading compact-heading">
-              <div><p className="eyebrow">Verified hashrate</p><h1>Miner marketplace</h1><p className="lede">Rent productive capacity without buying or managing the underlying circuit.</p></div>
+              <div><p className="eyebrow">Verified credentials</p><h1>Miner marketplace</h1><p className="lede">Rent time-bound TapeYield usage rights without transferring the underlying Rig Voucher.</p></div>
               <button className="button secondary" data-page="miners">List your miner</button>
             </div>
             <div className="market-toolbar">
@@ -193,10 +193,10 @@ export default function Shell() {
             <div className="owned-list" id="owned-list"></div>
           </section>
 
-          <section className="page" id="page-vault" data-title="Auto Vault">
+          <section className="page" id="page-vault" data-title="Vault pilot">
             <div className="page-heading compact-heading">
-              <div><p className="eyebrow">Automated allocation</p><h1>Auto Yield Vault</h1><p className="lede">A rule-based strategy that rotates capital toward verified, high-efficiency TapeOut miners.</p></div>
-              <div className="vault-apy-header"><span>Yield metric</span><strong>Not reported</strong></div>
+              <div><p className="eyebrow">Marketplace-first pilot</p><h1>Vault V2 is deployed, not open</h1><p className="lede">New deposits remain disabled until TapeYield approves a real TapeOut miner operator. Existing Vault V1 holders can still withdraw available liquidity.</p></div>
+              <div className="vault-apy-header"><span>Deposit status</span><strong>Disabled</strong></div>
             </div>
             <div className="vault-layout">
               <div className="vault-main">
@@ -209,7 +209,7 @@ export default function Shell() {
                     <div><span>Deposit fee</span><strong>0%</strong></div>
                     <div><span>Share token</span><strong>tySHARE</strong></div>
                   </div>
-                  <p className="microcopy">The deployed vault does not publish an APY. Returns depend on principal and profit reported by approved miner operators.</p>
+                  <p className="microcopy">This page reads legacy Vault V1 accounting for withdrawal support. Vault V2 remains empty and deposit-disabled during operator onboarding.</p>
                 </article>
                 <article className="panel">
                   <div className="panel-head"><div><p className="eyebrow">Live strategy</p><h2>Current accounting split</h2></div><span className="live-chip"><span></span> X Layer state</span></div>
@@ -217,42 +217,42 @@ export default function Shell() {
                 </article>
               </div>
               <aside className="vault-action-card">
-                <div className="action-tabs"><button className="active" data-vault-tab="deposit">Deposit</button><button data-vault-tab="withdraw">Withdraw</button></div>
+                <div className="action-tabs"><button data-vault-tab="deposit" disabled>Deposit unavailable</button><button className="active" data-vault-tab="withdraw">Withdraw V1</button></div>
                 <div className="balance-row"><span>Available</span><span id="wallet-balance">0.00 USDT0</span></div>
                 <label className="amount-input"><input id="vault-quick-amount" inputMode="decimal" defaultValue="1" aria-label="Amount"/><span>USDT0</span><button id="max-button">MAX</button></label>
                 <div className="quick-amounts"><button data-quick="250">250</button><button data-quick="500">500</button><button data-quick="1000">1,000</button><button data-quick="2500">2,500</button></div>
-                <div className="receive-card"><span id="receive-label">You receive</span><strong id="share-preview">—</strong><small>Calculated by the deployed ERC-4626 vault</small></div>
+                <div className="receive-card"><span id="receive-label">Shares burned</span><strong id="share-preview">—</strong><small>Calculated by the deployed Vault V1 contract</small></div>
                 <div className="transaction-details"><div><span>Projected yearly yield</span><strong id="yield-preview">Not reported on-chain</strong></div><div><span>Deposit fee</span><strong>0%</strong></div><div><span>Performance fee</span><strong data-vault-performance-fee>—</strong></div></div>
-                <button className="button primary wide" data-action="quick-vault-action">Connect wallet to deposit</button>
-                <p className="microcopy">Smart contract risk · Variable yield · No lock-up</p>
+                <button className="button primary wide" data-action="quick-vault-action">Connect wallet to withdraw</button>
+                <p className="microcopy">Withdrawal availability depends on idle Vault V1 liquidity</p>
               </aside>
             </div>
-            <article className="risk-card"><span>!</span><div><strong>Yield is variable, not guaranteed</strong><p>Vault balances and previews are read from the deployed contract. Deposits and withdrawals require wallet confirmation and carry smart-contract, operator, liquidity, and loss risk.</p></div><button data-page="how">Read risk details</button></article>
+            <article className="risk-card"><span>!</span><div><strong>Marketplace-first safety mode</strong><p>Vault V2 is deployed but cannot accept deposits until owner bootstrap. TapeYield is not advertising or accepting new yield deposits during this pilot.</p></div><button data-page="how">Read architecture</button></article>
           </section>
 
           <section className="page" id="page-activity" data-title="Activity">
-            <div className="page-heading compact-heading"><div><p className="eyebrow">TapeSend feed</p><h1>Activity &amp; notifications</h1><p className="lede">A complete record of rentals, rewards, allocations, and vault events.</p></div><button className="button secondary" id="mark-read">Mark all as read</button></div>
+            <div className="page-heading compact-heading"><div><p className="eyebrow">Session activity</p><h1>Confirmed transactions</h1><p className="lede">Marketplace, usage-gate, and vault transactions confirmed from this browser session.</p></div><button className="button secondary" id="mark-read">Mark all as read</button></div>
             <div className="activity-layout">
               <div className="activity-feed" id="activity-feed"></div>
-              <aside className="panel tapesend-card"><span className="tapesend-icon">TX</span><h2>Confirmed activity</h2><p>This session records confirmed marketplace and vault transactions and links each one to the X Layer explorer.</p><div className="endpoint-row"><span>Wallet</span><code id="tapesend-endpoint">Not connected</code></div><div className="endpoint-row"><span>Delivery</span><strong id="tapesend-delivery">In-app</strong></div><button className="button secondary wide" disabled>TapeSend is optional</button></aside>
+              <aside className="panel tapesend-card"><span className="tapesend-icon">TX</span><h2>On-chain evidence</h2><p>Every transaction shown here links directly to the X Layer explorer. No external notification service is represented as integrated.</p><div className="endpoint-row"><span>Wallet</span><code id="activity-wallet">Not connected</code></div><div className="endpoint-row"><span>Source</span><strong>Confirmed receipts</strong></div><button className="button secondary wide" disabled>TapeSend: roadmap</button></aside>
             </div>
           </section>
 
           <section className="page" id="page-how" data-title="How it works">
-            <div className="page-heading compact-heading"><div><p className="eyebrow">Built on X Layer</p><h1>Mining yield, made liquid.</h1><p className="lede">TapeYield connects verified TapeOut mining credentials with renters and passive capital.</p></div></div>
+            <div className="page-heading compact-heading"><div><p className="eyebrow">Built on X Layer</p><h1>Verified miner access, on-chain.</h1><p className="lede">TapeYield connects verified TapeOut mining credentials with renters through transparent USDT0 payments and gated usage requests.</p></div></div>
             <div className="how-steps">
               <article><span>01</span><div className="step-icon">⌁</div><h2>Verify</h2><p>The deployed adapter reads Rig Voucher ownership, source circuit metadata, raw power, and marks from X Layer.</p></article>
-              <article><span>02</span><div className="step-icon">◇</div><h2>Allocate</h2><p>Owners list capacity and renters choose miners. For the MVP, an authorized allocator manages vault capital.</p></article>
-              <article><span>03</span><div className="step-icon">◉</div><h2>Earn</h2><p>Mining rewards flow back on-chain, net of transparent protocol and performance fees.</p></article>
+              <article><span>02</span><div className="step-icon">◇</div><h2>Rent</h2><p>Owners set fixed USDT0 terms, while the marketplace records one active TapeYield rental per miner.</p></article>
+              <article><span>03</span><div className="step-icon">◉</div><h2>Request</h2><p>The live Rental Gate accepts workload commitments only from the active renter and completion only from the current voucher owner.</p></article>
             </div>
             <div className="fees-section">
               <div><p className="eyebrow">Transparent economics</p><h2>We earn when the network works.</h2><p>No subscription. No hidden spread. Fees are displayed before every transaction.</p></div>
               <div className="fee-cards"><article><span>Marketplace fee</span><strong id="marketplace-fee">—</strong><p>Deducted once from successful rental payments.</p></article><article><span>Performance fee</span><strong data-vault-performance-fee>—</strong><p>Applied only to returned vault profit above unrecovered losses.</p></article></div>
             </div>
             <div className="architecture-panel">
-              <div><p className="eyebrow">Integration map</p><h2>Native to the TapeOut stack</h2></div>
-              <div className="architecture-flow"><span>Your wallet</span><i></i><span>TapeYield DeWEB</span><i></i><span>X Layer contracts</span><i></i><span>TapeOut miners</span></div>
-              <div className="tech-tags"><span>DeWEB container</span><span>TapeSend events</span><span>TapeKit access</span><span>Direct RPC reads</span><span>OKX Wallet</span></div>
+              <div><p className="eyebrow">Integration map</p><h2>Verifiable X Layer architecture</h2></div>
+              <div className="architecture-flow"><span>Your wallet</span><i></i><span>DeWEB-ready app</span><i></i><span>TapeYield contracts</span><i></i><span>TapeOut Rig Voucher</span></div>
+              <div className="tech-tags"><span>Rig Voucher data</span><span>Rental access gate</span><span>Direct RPC reads</span><span>USDT0</span><span>OKX Wallet</span></div>
             </div>
           </section>
         </main>
@@ -296,18 +296,27 @@ export default function Shell() {
       <div className="rent-summary" id="rent-summary"></div>
       <label className="field"><span>Rental duration</span><div className="input-suffix"><input id="rent-duration" type="number" min="1" max="365" defaultValue="1"/><b>days</b></div><small id="rent-duration-help">Allowed term</small></label>
       <div className="transaction-details"><div><span>Rental subtotal</span><strong id="rent-subtotal">0 USDT0</strong></div><div><span>Protocol fee</span><strong>Included</strong></div><div><span>Network fee</span><strong>Wallet estimate</strong></div></div>
-      <button className="button primary wide" data-action="confirm-rental">Connect wallet to rent</button><p className="microcopy">Temporary mining rights end automatically at expiry.</p>
+      <button className="button primary wide" data-action="confirm-rental">Connect wallet to rent</button><p className="microcopy">TapeYield usage rights end automatically at expiry; TapeOut native permissions are unchanged.</p>
+    </section>
+
+    <section className="modal" id="usage-modal" role="dialog" aria-modal="true" aria-labelledby="usage-title" hidden>
+      <button className="modal-close" data-action="close-modal" aria-label="Close">×</button>
+      <p className="eyebrow">Renter-only access</p><h2 id="usage-title">Request usage for <span id="usage-miner-name">miner</span></h2>
+      <p className="modal-intro">The access gate checks your active rental on-chain before recording this workload commitment. The current Rig Voucher owner must complete the request.</p>
+      <label className="field"><span>Workload reference</span><input id="usage-workload-reference" type="text" minLength="4" maxLength="160" placeholder="e.g. proof-job-2026-001"/></label>
+      <button className="button primary wide" data-action="confirm-usage">Submit gated request</button>
+      <p className="microcopy">Only a hash of this reference is stored on-chain. This workflow does not change TapeOut's native miner permissions.</p>
     </section>
 
     <section className="modal" id="deposit-modal" role="dialog" aria-modal="true" aria-labelledby="deposit-title" hidden>
       <button className="modal-close" data-action="close-modal" aria-label="Close">×</button>
-      <p className="eyebrow">Auto Yield Vault</p><h2 id="deposit-title">Deposit &amp; start earning</h2>
+      <p className="eyebrow">TapeYield Vault V2</p><h2 id="deposit-title">Deposits are not open</h2>
       <div className="token-tabs"><button className="active" disabled>USDT0</button></div>
       <div className="balance-row"><span>Available</span><span id="modal-balance">0.00 USDT0</span></div>
       <label className="amount-input large"><input id="deposit-amount" defaultValue="1" inputMode="decimal" aria-label="Deposit amount"/><span>USDT0</span></label>
       <div className="deposit-projection"><span>Vault shares quoted</span><strong id="deposit-yield">—</strong><small>Read directly from previewDeposit on X Layer</small></div>
-      <button className="button primary wide" data-action="confirm-deposit">Connect wallet to deposit</button>
-      <p className="legal-copy">This submits an ERC-20 approval when required, followed by a real vault deposit. Review both wallet requests carefully.</p>
+      <button className="button primary wide" data-action="confirm-deposit" disabled>Operator onboarding pending</button>
+      <p className="legal-copy">TapeYield will enable deposits only after a real TapeOut miner operator is reviewed and approved.</p>
     </section>
 
     <div className="toast-region" id="toast-region" aria-live="polite"></div>

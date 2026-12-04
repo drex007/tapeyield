@@ -4,6 +4,7 @@ pragma solidity ^0.8.28;
 import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 
 import {TapeYieldMarketplace} from "../contracts/TapeYieldMarketplace.sol";
+import {TapeYieldRentalGate} from "../contracts/TapeYieldRentalGate.sol";
 import {MockMinerOwnershipVerifier} from "../contracts/mocks/MockMinerOwnershipVerifier.sol";
 import {MockPaymentToken} from "../contracts/mocks/MockPaymentToken.sol";
 
@@ -41,6 +42,26 @@ contract MarketActor {
     ) external returns (uint256) {
         return marketplace.rent(listingId, durationDays, maxTotalPrice);
     }
+
+    function requestUsage(
+        TapeYieldRentalGate gate,
+        bytes32 minerId,
+        bytes32 workloadHash
+    ) external returns (uint256) {
+        return gate.requestUsage(minerId, workloadHash);
+    }
+
+    function completeUsage(
+        TapeYieldRentalGate gate,
+        uint256 requestId,
+        bytes32 resultHash
+    ) external {
+        gate.completeUsage(requestId, resultHash);
+    }
+
+    function cancelUsage(TapeYieldRentalGate gate, uint256 requestId) external {
+        gate.cancelUsage(requestId);
+    }
 }
 
 contract TapeYieldMarketplaceTest {
@@ -49,6 +70,7 @@ contract TapeYieldMarketplaceTest {
     uint16 private constant PLATFORM_FEE_BPS = 150;
 
     TapeYieldMarketplace private marketplace;
+    TapeYieldRentalGate private rentalGate;
     MockMinerOwnershipVerifier private verifier;
     MockPaymentToken private paymentToken;
     MarketActor private minerOwner;
@@ -71,6 +93,7 @@ contract TapeYieldMarketplaceTest {
             PLATFORM_FEE_BPS
         );
         marketplace.setPaymentTokenAllowed(address(paymentToken), true);
+        rentalGate = new TapeYieldRentalGate(address(this), marketplace, verifier);
         verifier.setMinerOwner(MINER_ID, address(minerOwner));
 
         paymentToken.mint(address(renter), 10_000 ether);
@@ -223,6 +246,91 @@ contract TapeYieldMarketplaceTest {
 
         minerOwner.cancelListing(marketplace, listingId);
         require(marketplace.isRentedTo(MINER_ID, address(renter)), "rental survives listing cancellation");
+    }
+
+    function testActiveRenterCanSubmitEnforceableUsageRequest() public {
+        uint256 listingId = _createDefaultListing();
+        renter.rent(marketplace, listingId, 7, uint256(DAILY_RATE) * 7);
+        bytes32 workloadHash = keccak256("prove-workload-01");
+
+        uint256 requestId = renter.requestUsage(rentalGate, MINER_ID, workloadHash);
+
+        require(requestId == 1, "first request id");
+        require(rentalGate.usedWorkloadHashes(workloadHash), "workload replay protected");
+        (
+            bytes32 minerId,
+            bytes32 recordedWorkloadHash,
+            ,
+            address recordedRenter,
+            ,
+            ,
+            ,
+            TapeYieldRentalGate.RequestStatus status
+        ) = rentalGate.usageRequests(requestId);
+        require(minerId == MINER_ID, "miner recorded");
+        require(recordedWorkloadHash == workloadHash, "workload recorded");
+        require(recordedRenter == address(renter), "renter recorded");
+        require(status == TapeYieldRentalGate.RequestStatus.Pending, "request pending");
+    }
+
+    function testWalletWithoutActiveRentalCannotSubmitUsage() public {
+        bytes32 workloadHash = keccak256("unauthorized-workload");
+        (bool success,) = address(secondRenter).call(
+            abi.encodeCall(
+                MarketActor.requestUsage,
+                (rentalGate, MINER_ID, workloadHash)
+            )
+        );
+        require(!success, "non-renter usage must revert");
+    }
+
+    function testOnlyCurrentCanonicalOwnerCanCompleteUsage() public {
+        uint256 listingId = _createDefaultListing();
+        renter.rent(marketplace, listingId, 7, uint256(DAILY_RATE) * 7);
+        uint256 requestId = renter.requestUsage(
+            rentalGate,
+            MINER_ID,
+            keccak256("owner-completion-workload")
+        );
+
+        (bool outsiderSuccess,) = address(secondRenter).call(
+            abi.encodeCall(
+                MarketActor.completeUsage,
+                (rentalGate, requestId, keccak256("invalid-result"))
+            )
+        );
+        require(!outsiderSuccess, "non-owner completion must revert");
+
+        verifier.setMinerOwner(MINER_ID, address(secondRenter));
+        (bool previousOwnerSuccess,) = address(minerOwner).call(
+            abi.encodeCall(
+                MarketActor.completeUsage,
+                (rentalGate, requestId, keccak256("stale-owner-result"))
+            )
+        );
+        require(!previousOwnerSuccess, "stale owner completion must revert");
+
+        bytes32 resultHash = keccak256("canonical-result");
+        secondRenter.completeUsage(rentalGate, requestId, resultHash);
+        (,, bytes32 recordedResult,, address operator,,, TapeYieldRentalGate.RequestStatus status) =
+            rentalGate.usageRequests(requestId);
+        require(recordedResult == resultHash, "result recorded");
+        require(operator == address(secondRenter), "current owner recorded");
+        require(status == TapeYieldRentalGate.RequestStatus.Completed, "request completed");
+    }
+
+    function testRenterCanCancelPendingUsageRequest() public {
+        uint256 listingId = _createDefaultListing();
+        renter.rent(marketplace, listingId, 7, uint256(DAILY_RATE) * 7);
+        uint256 requestId = renter.requestUsage(
+            rentalGate,
+            MINER_ID,
+            keccak256("cancelled-workload")
+        );
+
+        renter.cancelUsage(rentalGate, requestId);
+        (,,,,,,, TapeYieldRentalGate.RequestStatus status) = rentalGate.usageRequests(requestId);
+        require(status == TapeYieldRentalGate.RequestStatus.Cancelled, "request cancelled");
     }
 
     function _createDefaultListing() private returns (uint256) {

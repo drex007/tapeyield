@@ -1,0 +1,16 @@
+{
+  "TapeYieldRemediation": {
+    "finalOwner": "REPLACE_WITH_MULTISIG_ADDRESS",
+    "allocator": "REPLACE_WITH_SEPARATE_ALLOCATOR_ADDRESS",
+    "lossReporter": "REPLACE_WITH_SEPARATE_LOSS_REPORTER_ADDRESS",
+    "feeRecipient": "REPLACE_WITH_FEE_RECIPIENT_ADDRESS",
+    "vaultAsset": "0x779Ded0c9e1022225f8E0630b35a9b54bE713736",
+    "marketplace": "0xbCc182bEBb087DE9783E3ABCBd4185a42A86D5Ed",
+    "rigAdapter": "0xB3C52E65F2Da4D2700c1e77Da47aC0D875cFB917",
+    "performanceFeeBps": 750,
+    "minimumIdleBps": 1000,
+    "maxTotalAllocationBps": 8000,
+    "maxMinerAllocationBps": 2500,
+    "governanceDelay": 86400
+  }
+}

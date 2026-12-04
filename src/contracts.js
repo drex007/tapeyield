@@ -6,8 +6,10 @@ import {
   fallback,
   formatUnits,
   http,
+  keccak256,
   parseAbi,
-  parseUnits
+  parseUnits,
+  toBytes
 } from "viem";
 
 import { TAPEYIELD_CONTRACTS, XLAYER_NETWORK } from "./xlayer.js";
@@ -62,6 +64,12 @@ export const marketplaceAbi = parseAbi([
   "function createListing(bytes32 minerId, address paymentToken, uint128 dailyRate, uint16 minRentalDays, uint16 maxRentalDays) returns (uint256 listingId)",
   "function rent(uint256 listingId, uint16 durationDays, uint256 maxTotalPrice) returns (uint256 rentalId)",
   "function cancelListing(uint256 listingId)"
+]);
+
+export const rentalGateAbi = parseAbi([
+  "function hasRentalAccess(bytes32 minerId, address account) view returns (bool)",
+  "function requestUsage(bytes32 minerId, bytes32 workloadHash) returns (uint256 requestId)",
+  "function usageRequests(uint256 requestId) view returns (bytes32 minerId, bytes32 workloadHash, bytes32 resultHash, address renter, address operator, uint64 requestedAt, uint64 completedAt, uint8 status)"
 ]);
 
 export const vaultAbi = parseAbi([
@@ -349,6 +357,22 @@ export async function cancelMarketplaceListing({ provider, account, listingId, o
     abi: marketplaceAbi,
     functionName: "cancelListing",
     args: [listingId]
+  });
+}
+
+export async function requestMinerUsage({ provider, account, listing, workloadReference, onProgress }) {
+  if (!TAPEYIELD_CONTRACTS.rentalGate) {
+    throw new Error("The rental access gate has not been deployed yet");
+  }
+  const normalizedReference = String(workloadReference || "").trim();
+  if (normalizedReference.length < 4) throw new Error("Enter a workload reference of at least 4 characters");
+  const workloadHash = keccak256(toBytes(normalizedReference));
+  onProgress?.("Confirm the renter-only usage request");
+  return submitAndConfirm(provider, account, {
+    address: TAPEYIELD_CONTRACTS.rentalGate,
+    abi: rentalGateAbi,
+    functionName: "requestUsage",
+    args: [listing.minerId, workloadHash]
   });
 }
 
