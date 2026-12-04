@@ -1,12 +1,12 @@
 # TapeYield
 
-TapeYield is a Vite + React hackathon frontend for a liquidity and automated-yield layer for TapeOut miners on X Layer. It demonstrates the full product story in a fast static DeWEB bundle:
+TapeYield is a Vite + React liquidity and automated-yield MVP for TapeOut miners on X Layer. The static frontend reads the deployed contracts and submits real wallet transactions:
 
-- public miner analytics and efficiency ranking;
-- verified rental marketplace with fixed-price and revenue-share terms;
-- miner-owner listing and reward-claim flows;
-- Auto Yield Vault deposit/withdraw experience and allocation view;
-- TapeSend-style notifications and activity history;
+- canonical TapeOut Rig Voucher supply, ownership, power, marks, and synchronization data;
+- a non-custodial fixed-price USDT0 rental marketplace;
+- owner listing and cancellation flows;
+- ERC-4626 Auto Yield Vault deposits, withdrawals, share previews, and accounting;
+- confirmed-session activity with X Layer explorer links;
 - explicit marketplace and performance fees, plus yield-risk disclosures.
 
 ## Development
@@ -18,9 +18,9 @@ npm install
 npm run dev
 ```
 
-Open the local URL printed by Vite. Wallet connection is production EIP-1193 behavior: users can choose OKX Wallet or a MetaMask-compatible browser wallet, and the app switches or adds X Layer mainnet (chain ID `196`) when required. Authorized sessions, account changes, network changes, the current block, OKB balance, and USDT0 balance are read from the selected wallet provider. Contract transactions remain clearly labelled preview-only until the next integration step.
+Open the local URL printed by Vite. Users can choose OKX Wallet or a MetaMask-compatible browser wallet, and the app switches or adds X Layer mainnet (chain ID `196`) when required. Public protocol data is read from redundant X Layer RPC endpoints. Account authorization comes only from the selected EIP-1193 provider.
 
-The optional browser smoke test in `scripts/browser-smoke.mjs` exercises marketplace filtering, wallet connection, miner listing, rental, vault deposit, and activity updates against a Chrome DevTools session on port 9222 while Vite runs on port 4173.
+The browser smoke test in `scripts/browser-smoke.mjs` exercises marketplace filtering, network switching, live ABI reads, USDT0 approvals, miner listing/rental, vault deposit, receipt confirmation, and activity links against a deterministic mock X Layer provider.
 
 ## Production build
 
@@ -34,35 +34,27 @@ Vite writes the optimized static artifact to `dist/`.
 
 ## Demo route
 
-1. Start on **Dashboard** and call out live miner efficiency, protocol TVL, and the 18.42% projected vault APY.
-2. Open **Marketplace**, filter the listings, and rent a miner.
-3. Connect OKX Wallet or a compatible browser wallet, approve X Layer mainnet, and preview the rental.
-4. Open **My miners**, choose **List a miner**, review the 1.5% marketplace fee, and submit.
-5. Open **Auto Vault**, enter a USDT amount, review the variable-yield projection and 7.5% performance fee, then deposit.
-6. Open **Activity** to show the new TapeSend-style protocol events.
+1. Start on **Dashboard** and call out the live Rig Voucher supply, TapeOut power, marketplace listings, and vault assets.
+2. Connect OKX Wallet or a compatible browser wallet and approve X Layer mainnet.
+3. Open **My miners**, choose an owned Rig Voucher, set its USDT0 daily rate and rental duration, then create a real listing.
+4. With a different wallet, open **Marketplace**, approve USDT0 when requested, and rent the listing.
+5. Open **Auto Vault**, enter a USDT0 amount, review the ERC-4626 share quote, then deposit or withdraw.
+6. Open **Activity** to show confirmed transactions and their explorer links.
 7. Finish on **How it works** for the X Layer/TapeOut architecture and fee model.
 
-## Production integration boundary
+## On-chain integration
 
-The frontend deliberately does not invent contract addresses. The demo data and transactions must be replaced with verified X Layer deployments before handling funds:
+`src/contracts.js` is the frontend contract boundary. It contains minimal ABIs and implements:
 
-| Preview behavior | Production adapter |
-| --- | --- |
-| `miners` and `ownedMiners` in `src/legacy-app.js` | X Layer RPC reads for TapeOut processors, credentials, claimable BEM/FAB, and ownership |
-| `completeTransaction("listing")` | Marketplace contract `list(...)` transaction and receipt confirmation |
-| `completeTransaction("rental")` | Rental/escrow contract transaction with allowance and network checks |
-| `completeTransaction("deposit")` | ERC-20 approval plus vault `deposit(...)`; vault share balance read from chain |
-| `activities` | TapeSend endpoint subscription and delivery status |
-| Wallet connection and block/balance display | Live EIP-1193 provider reads on X Layer mainnet |
-| Preview listing/rental/deposit actions | Deployed marketplace and vault transaction calls |
+- redundant public X Layer reads with RPC fallback;
+- Rig Voucher enumeration and adapter-backed miner data;
+- live marketplace listing/rental state;
+- wallet-specific USDT0, tySHARE, vault, and owned-rig state;
+- exact-amount USDT0 approvals before rent or deposit;
+- listing, cancellation, rental, deposit, and withdrawal transactions;
+- one-confirmation receipt handling and explorer links.
 
-Before production deployment, configure and verify:
-
-- X Layer chain ID `196`, RPC endpoint, explorer URL, and OKX Wallet network switching;
-- TapeOut miner/credential, BEM/FAB, marketplace, and vault contract addresses and ABIs;
-- TapeSend endpoint authentication and event schemas;
-- asset decimals, allowance handling, slippage rules, error states, and transaction finality;
-- audited escrow/vault contracts and an explicit emergency withdrawal path.
+The UI intentionally does not display an invented efficiency, APY, or claimable reward amount. The current canonical Rig Voucher and TapeYield contracts do not expose those measurements.
 
 ## Live X Layer configuration
 
@@ -78,11 +70,26 @@ The frontend's checked-in production network and contract configuration lives in
 
 Wallet connection never treats a `localStorage` flag as proof of authorization. On reload, the app asks the selected provider for already-authorized accounts using `eth_accounts`; it does not trigger a wallet prompt until the user explicitly connects or switches network.
 
-## Deployment
+## DeWEB deployment
 
-After `npm run build`, `dist/` is the complete static artifact and can be uploaded to a DeWEB/circuit container as-is. It has no third-party runtime dependencies and supports deep navigation through URL hashes.
+The Vite bundle is DeWEB-ready: relative asset URLs, hash navigation, no backend, and no reserved `sw.js` or `/.tape/` files. Build and validate every file against TapeOut's 24,000-byte chunk and 8,400,000-byte per-file limits:
 
-No hosted URL is included yet because publishing requires an owner-controlled TapeOut circuit container. The production contract addresses are configured; the final transaction wiring and DeWEB publication are separate commit-sized steps.
+```bash
+npm run deweb:check
+```
+
+Publishing requires an opened X Layer TapeOut circuit container controlled by the publishing wallet. Use a fresh, secured wallet—not a key ever pasted into chat or source control:
+
+```bash
+read -rsp "X Layer publishing key: " XLAYER_PRIVATE_KEY
+export XLAYER_PRIVATE_KEY
+export DEWEB_CONTAINER_ADDRESS=0xYourOpenedContainer
+export DEWEB_CONFIRM=publish
+npm run deweb:publish
+unset XLAYER_PRIVATE_KEY DEWEB_CONTAINER_ADDRESS DEWEB_CONFIRM
+```
+
+The publisher uploads all `dist/` files to X Layer's `SiteRegistry` at `0xd6EFb7adCc9c83dC4924Ad56f6a8E4e969b9ADB6`, includes each file's SHA-256, appends 24,000-byte chunks in order, and sets `index.html` as the SPA fallback. Keep the emitted transaction hashes. Name activation/gateway access depends on the selected TapeOut container and remains an owner-controlled on-chain step.
 
 ## Marketplace contract
 

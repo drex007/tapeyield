@@ -23,7 +23,7 @@ export default function Shell() {
           <p className="nav-label">Portfolio</p>
           <button className="nav-item" data-page="miners">
             <span className="nav-icon" aria-hidden="true">⌘</span> My miners
-            <span className="nav-count">3</span>
+            <span className="nav-count" id="owned-count">0</span>
           </button>
           <button className="nav-item" data-page="activity">
             <span className="nav-icon" aria-hidden="true">◷</span> Activity
@@ -81,29 +81,29 @@ export default function Shell() {
 
             <div className="metric-grid" aria-label="Protocol metrics">
               <article className="metric-card featured">
-                <div className="metric-label">Auto Vault APY <span className="help" title="Projected annual yield. Variable and not guaranteed.">?</span></div>
-                <div className="metric-value lime">18.42%</div>
-                <div className="metric-foot"><span className="trend-up">↗ 2.1%</span><span>30d change</span></div>
+                <div className="metric-label">Marketplace listings <span className="help" title="Listings recorded by the deployed TapeYield marketplace.">?</span></div>
+                <div className="metric-value lime" id="metric-listings">—</div>
+                <div className="metric-foot"><span className="online-indicator"></span><span>Live on X Layer</span></div>
                 <div className="sparkline" aria-hidden="true">
                   <svg viewBox="0 0 220 58" preserveAspectRatio="none"><path className="spark-fill" d="M0 52 C18 42, 28 48, 43 36 S70 45, 88 26 S116 36, 133 20 S163 30, 178 14 S204 18, 220 4 L220 58 L0 58 Z"/><path d="M0 52 C18 42, 28 48, 43 36 S70 45, 88 26 S116 36, 133 20 S163 30, 178 14 S204 18, 220 4"/></svg>
                 </div>
               </article>
               <article className="metric-card">
                 <div className="metric-label">Total value locked</div>
-                <div className="metric-value">$2.84M</div>
-                <div className="metric-foot"><span className="trend-up">↗ $184K</span><span>this week</span></div>
+                <div className="metric-value" id="metric-tvl">—</div>
+                <div className="metric-foot"><span>ERC-4626 total assets</span></div>
                 <div className="mini-bars" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
               </article>
               <article className="metric-card">
-                <div className="metric-label">Verified hashrate</div>
-                <div className="metric-value">8.47 PH/s</div>
-                <div className="metric-foot"><span className="trend-up">↗ 12.8%</span><span>7d change</span></div>
+                <div className="metric-label">TapeOut total power</div>
+                <div className="metric-value" id="metric-power">—</div>
+                <div className="metric-foot"><span>Raw on-chain power units</span></div>
                 <div className="hash-rings" aria-hidden="true"><i></i><i></i><i></i></div>
               </article>
               <article className="metric-card">
-                <div className="metric-label">Active miners</div>
-                <div className="metric-value">1,248</div>
-                <div className="metric-foot"><span className="online-indicator"></span><span>94.2% online</span></div>
+                <div className="metric-label">Rig vouchers</div>
+                <div className="metric-value" id="metric-miners">—</div>
+                <div className="metric-foot"><span className="online-indicator"></span><span>Canonical TapeOut supply</span></div>
                 <div className="avatar-stack" aria-hidden="true"><span>AX</span><span>7C</span><span>Q9</span><span>+1k</span></div>
               </article>
             </div>
@@ -111,12 +111,12 @@ export default function Shell() {
             <div className="dashboard-grid">
               <article className="panel top-miners-panel">
                 <div className="panel-head">
-                  <div><p className="eyebrow">Live ranking</p><h2>Top efficiency miners</h2></div>
+                  <div><p className="eyebrow">TapeOut network</p><h2>Verified rig sample</h2></div>
                   <button className="text-button" data-page="marketplace">View marketplace</button>
                 </div>
                 <div className="table-wrap">
                   <table>
-                    <thead><tr><th>Miner</th><th>Efficiency</th><th>Hashrate</th><th>Yield</th><th>Status</th></tr></thead>
+                    <thead><tr><th>Miner</th><th>Credential</th><th>Raw power</th><th>Marks</th><th>Last sync</th></tr></thead>
                     <tbody id="top-miners-body"></tbody>
                   </table>
                 </div>
@@ -128,15 +128,15 @@ export default function Shell() {
                   <span className="verified-chip">✓ Verified</span>
                 </div>
                 <div className="allocation-orbit" aria-label="Vault allocation visualization">
-                  <div className="orbit-center"><strong>18.42%</strong><span>Projected APY</span></div>
-                  <span className="orbit-node node-a">BEM <b>52%</b></span>
-                  <span className="orbit-node node-b">OKB <b>28%</b></span>
-                  <span className="orbit-node node-c">USDT <b>20%</b></span>
+                  <div className="orbit-center"><strong data-vault-total-assets>—</strong><span>Total assets</span></div>
+                  <span className="orbit-node node-a">ERC-4626</span>
+                  <span className="orbit-node node-b">USDT0</span>
+                  <span className="orbit-node node-c">X Layer</span>
                 </div>
                 <div className="vault-stats">
-                  <div><span>Performance fee</span><strong>7.5%</strong></div>
-                  <div><span>Top miners</span><strong>12</strong></div>
-                  <div><span>Rebalance</span><strong>6h</strong></div>
+                  <div><span>Performance fee</span><strong data-vault-performance-fee>—</strong></div>
+                  <div><span>Idle liquidity</span><strong data-vault-liquidity>—</strong></div>
+                  <div><span>Yield/APY</span><strong>Not reported</strong></div>
                 </div>
                 <button className="button primary wide" data-action="open-deposit">Start earning</button>
                 <p className="microcopy">Withdraw anytime · Yield varies with mining performance</p>
@@ -153,7 +153,7 @@ export default function Shell() {
 
             <div className="integration-strip">
               <span>Powered by</span><strong><i className="tiny-mark"></i> X Layer</strong><strong>TapeOut</strong><strong>TapeSend</strong><strong>TapeKit</strong>
-              <small id="wallet-integration-status">Live wallet connection · contract actions in preview</small>
+              <small id="wallet-integration-status">Live X Layer reads · connect to transact</small>
             </div>
           </section>
 
@@ -166,29 +166,29 @@ export default function Shell() {
               <label className="search-box"><span>⌕</span><input id="market-search" type="search" placeholder="Search by miner or circuit ID" /></label>
               <div className="filter-group" aria-label="Marketplace filters">
                 <button className="filter active" data-filter="all">All miners</button>
-                <button className="filter" data-filter="fixed">Fixed price</button>
-                <button className="filter" data-filter="share">Revenue share</button>
+                <button className="filter" data-filter="available">Available</button>
+                <button className="filter" data-filter="rented">Rented</button>
               </div>
-              <label className="select-wrap"><span className="sr-only">Sort</span><select id="market-sort"><option value="efficiency">Highest efficiency</option><option value="yield">Highest yield</option><option value="price">Lowest price</option></select></label>
+              <label className="select-wrap"><span className="sr-only">Sort</span><select id="market-sort"><option value="newest">Newest listing</option><option value="power">Highest raw power</option><option value="price">Lowest price</option></select></label>
             </div>
-            <div className="market-summary"><span><b id="market-count">6</b> verified listings</span><span>Median efficiency <b>96.8%</b></span><span>From <b>18 BEM/day</b></span></div>
+            <div className="market-summary"><span><b id="market-count">0</b> active listings</span><span>Pricing <b>Fixed USDT0</b></span><span>From <b id="market-min-rate">—</b></span></div>
             <div className="market-grid" id="market-grid"></div>
           </section>
 
           <section className="page" id="page-miners" data-title="My miners">
             <div className="page-heading compact-heading">
-              <div><p className="eyebrow">Owner console</p><h1>My miners</h1><p className="lede">Monitor credentials, claim rewards, and put idle hashrate to work.</p></div>
+              <div><p className="eyebrow">Owner console</p><h1>My miners</h1><p className="lede">Read your canonical TapeOut credentials and list idle rigs for rent.</p></div>
               <button className="button primary" data-action="open-listing">List a miner</button>
             </div>
             <div className="empty-wallet-banner" id="miner-wallet-banner">
-              <div><span className="banner-icon">◫</span><div><strong>Connect your wallet on X Layer</strong><p>Preview miners remain visible until live rig reads are wired in the next integration step.</p></div></div>
+              <div><span className="banner-icon">◫</span><div><strong>Connect your wallet on X Layer</strong><p>Your TapeOut Rig Vouchers will be read directly from the canonical contract.</p></div></div>
               <button className="button secondary" data-action="connect-wallet">Connect wallet</button>
             </div>
             <div className="owner-summary">
-              <div><span>Portfolio hashrate</span><strong>468.2 TH/s</strong></div>
-              <div><span>Claimable rewards</span><strong className="lime">1,284.62 BEM</strong></div>
-              <div><span>Rental earnings</span><strong>284.00 USDT</strong></div>
-              <button className="button secondary" data-action="claim-rewards">Claim all</button>
+              <div><span>Portfolio raw power</span><strong id="owner-power">—</strong></div>
+              <div><span>Vault position</span><strong className="lime" id="owner-vault-assets">0.00 USDT0</strong></div>
+              <div><span>Vault shares</span><strong id="owner-shares">0.0000 tySHARE</strong></div>
+              <a className="button secondary" href="https://www.okx.com/web3/explorer/xlayer/address/0x9cfc959cd42B2e1d39a0d850c528210E818AE520" target="_blank" rel="noreferrer">Rig contract ↗</a>
             </div>
             <div className="owned-list" id="owned-list"></div>
           </section>
@@ -196,45 +196,45 @@ export default function Shell() {
           <section className="page" id="page-vault" data-title="Auto Vault">
             <div className="page-heading compact-heading">
               <div><p className="eyebrow">Automated allocation</p><h1>Auto Yield Vault</h1><p className="lede">A rule-based strategy that rotates capital toward verified, high-efficiency TapeOut miners.</p></div>
-              <div className="vault-apy-header"><span>Projected APY</span><strong>18.42%</strong></div>
+              <div className="vault-apy-header"><span>Yield metric</span><strong>Not reported</strong></div>
             </div>
             <div className="vault-layout">
               <div className="vault-main">
                 <article className="panel yield-chart-panel">
-                  <div className="panel-head"><div><p className="eyebrow">Performance</p><h2>Vault yield</h2></div><div className="range-tabs"><button>7D</button><button className="active">30D</button><button>90D</button></div></div>
-                  <div className="chart-stat"><strong>+1.41%</strong><span>Net return · last 30 days</span></div>
-                  <svg className="yield-chart" viewBox="0 0 760 230" role="img" aria-label="Vault yield chart trending upward over 30 days">
-                    <defs><linearGradient id="chart-fill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#c7ff3d" stopOpacity=".24"/><stop offset="1" stopColor="#c7ff3d" stopOpacity="0"/></linearGradient></defs>
-                    <g className="grid-lines"><path d="M0 35H760M0 95H760M0 155H760M0 215H760"/></g>
-                    <path className="chart-area" d="M0 201 C50 188 78 198 122 168 S188 174 229 149 S288 158 332 116 S394 129 438 94 S509 109 550 72 S624 91 664 46 S720 61 760 27 V230 H0Z"/>
-                    <path className="chart-line" d="M0 201 C50 188 78 198 122 168 S188 174 229 149 S288 158 332 116 S394 129 438 94 S509 109 550 72 S624 91 664 46 S720 61 760 27"/>
-                  </svg>
-                  <div className="chart-labels"><span>Oct 28</span><span>Nov 04</span><span>Nov 11</span><span>Nov 18</span><span>Nov 26</span></div>
+                  <div className="panel-head"><div><p className="eyebrow">Live accounting</p><h2>ERC-4626 vault state</h2></div><span className="verified-chip">✓ On-chain</span></div>
+                  <div className="chart-stat"><strong data-vault-total-assets>—</strong><span>Total assets, including reported miner principal</span></div>
+                  <div className="vault-accounting-grid">
+                    <div><span>Immediately withdrawable</span><strong data-vault-liquidity>—</strong></div>
+                    <div><span>Performance fee</span><strong data-vault-performance-fee>—</strong></div>
+                    <div><span>Deposit fee</span><strong>0%</strong></div>
+                    <div><span>Share token</span><strong>tySHARE</strong></div>
+                  </div>
+                  <p className="microcopy">The deployed vault does not publish an APY. Returns depend on principal and profit reported by approved miner operators.</p>
                 </article>
                 <article className="panel">
-                  <div className="panel-head"><div><p className="eyebrow">Live strategy</p><h2>Current allocation</h2></div><span className="live-chip"><span></span> Rebalanced 2h ago</span></div>
+                  <div className="panel-head"><div><p className="eyebrow">Live strategy</p><h2>Current accounting split</h2></div><span className="live-chip"><span></span> X Layer state</span></div>
                   <div className="allocation-list" id="allocation-list"></div>
                 </article>
               </div>
               <aside className="vault-action-card">
                 <div className="action-tabs"><button className="active" data-vault-tab="deposit">Deposit</button><button data-vault-tab="withdraw">Withdraw</button></div>
-                <div className="balance-row"><span>Wallet balance</span><span id="wallet-balance">0.00 USDT</span></div>
-                <label className="amount-input"><input id="vault-quick-amount" inputMode="decimal" defaultValue="1,000" aria-label="Amount"/><span>USDT</span><button id="max-button">MAX</button></label>
+                <div className="balance-row"><span>Available</span><span id="wallet-balance">0.00 USDT0</span></div>
+                <label className="amount-input"><input id="vault-quick-amount" inputMode="decimal" defaultValue="1" aria-label="Amount"/><span>USDT0</span><button id="max-button">MAX</button></label>
                 <div className="quick-amounts"><button data-quick="250">250</button><button data-quick="500">500</button><button data-quick="1000">1,000</button><button data-quick="2500">2,500</button></div>
-                <div className="receive-card"><span>You receive</span><strong id="share-preview">998.50 hsUSDT</strong><small>1 hsUSDT ≈ 1.0015 USDT</small></div>
-                <div className="transaction-details"><div><span>Projected yearly yield</span><strong id="yield-preview">184.20 USDT</strong></div><div><span>Deposit fee</span><strong>0%</strong></div><div><span>Performance fee</span><strong>7.5% of yield</strong></div></div>
+                <div className="receive-card"><span id="receive-label">You receive</span><strong id="share-preview">—</strong><small>Calculated by the deployed ERC-4626 vault</small></div>
+                <div className="transaction-details"><div><span>Projected yearly yield</span><strong id="yield-preview">Not reported on-chain</strong></div><div><span>Deposit fee</span><strong>0%</strong></div><div><span>Performance fee</span><strong data-vault-performance-fee>—</strong></div></div>
                 <button className="button primary wide" data-action="quick-vault-action">Connect wallet to deposit</button>
                 <p className="microcopy">Smart contract risk · Variable yield · No lock-up</p>
               </aside>
             </div>
-            <article className="risk-card"><span>!</span><div><strong>Yield is variable, not guaranteed</strong><p>Displayed APY and allocation figures are product previews, not verified live performance. Wallet connection is live; contract actions remain disabled until transaction wiring is complete.</p></div><button data-page="how">Read risk details</button></article>
+            <article className="risk-card"><span>!</span><div><strong>Yield is variable, not guaranteed</strong><p>Vault balances and previews are read from the deployed contract. Deposits and withdrawals require wallet confirmation and carry smart-contract, operator, liquidity, and loss risk.</p></div><button data-page="how">Read risk details</button></article>
           </section>
 
           <section className="page" id="page-activity" data-title="Activity">
             <div className="page-heading compact-heading"><div><p className="eyebrow">TapeSend feed</p><h1>Activity &amp; notifications</h1><p className="lede">A complete record of rentals, rewards, allocations, and vault events.</p></div><button className="button secondary" id="mark-read">Mark all as read</button></div>
             <div className="activity-layout">
               <div className="activity-feed" id="activity-feed"></div>
-              <aside className="panel tapesend-card"><span className="tapesend-icon">TS</span><h2>TapeSend preview</h2><p>The activity design is ready; live encrypted delivery will be connected in a later integration step.</p><div className="endpoint-row"><span>Wallet</span><code id="tapesend-endpoint">Not connected</code></div><div className="endpoint-row"><span>Delivery</span><strong id="tapesend-delivery">Preview only</strong></div><button className="button secondary wide" disabled>Preferences coming soon</button></aside>
+              <aside className="panel tapesend-card"><span className="tapesend-icon">TX</span><h2>Confirmed activity</h2><p>This session records confirmed marketplace and vault transactions and links each one to the X Layer explorer.</p><div className="endpoint-row"><span>Wallet</span><code id="tapesend-endpoint">Not connected</code></div><div className="endpoint-row"><span>Delivery</span><strong id="tapesend-delivery">In-app</strong></div><button className="button secondary wide" disabled>TapeSend is optional</button></aside>
             </div>
           </section>
 
@@ -247,7 +247,7 @@ export default function Shell() {
             </div>
             <div className="fees-section">
               <div><p className="eyebrow">Transparent economics</p><h2>We earn when the network works.</h2><p>No subscription. No hidden spread. Fees are displayed before every transaction.</p></div>
-              <div className="fee-cards"><article><span>Marketplace fee</span><strong>1.5%</strong><p>Deducted once from successful rental payments.</p></article><article><span>Performance fee</span><strong>7.5%</strong><p>Applied only to yield generated by the Auto Vault.</p></article></div>
+              <div className="fee-cards"><article><span>Marketplace fee</span><strong id="marketplace-fee">—</strong><p>Deducted once from successful rental payments.</p></article><article><span>Performance fee</span><strong data-vault-performance-fee>—</strong><p>Applied only to returned vault profit above unrecovered losses.</p></article></div>
             </div>
             <div className="architecture-panel">
               <div><p className="eyebrow">Integration map</p><h2>Native to the TapeOut stack</h2></div>
@@ -281,10 +281,10 @@ export default function Shell() {
       <button className="modal-close" data-action="close-modal" aria-label="Close">×</button>
       <p className="eyebrow">Owner flow</p><h2 id="listing-title">List miner for rent</h2><p className="modal-intro">Set terms for temporary access. Your credential remains in your wallet while the marketplace records rental rights.</p>
       <form id="listing-form">
-        <label className="field"><span>Miner</span><select id="listing-miner"><option>Vector-7 · CIR-0x8F21</option><option>Nebula Core · CIR-0x42C9</option><option>Atlas-11 · CIR-0x77D4</option></select></label>
-        <div className="field-row"><label className="field"><span>Pricing model</span><select id="listing-model"><option value="fixed">Fixed price</option><option value="share">Revenue share</option></select></label><label className="field"><span>Duration</span><select defaultValue="14 days"><option>7 days</option><option>14 days</option><option>30 days</option></select></label></div>
-        <label className="field"><span id="price-label">Daily price</span><div className="input-suffix"><input id="listing-price" type="number" defaultValue="42" min="1" required/><b id="price-unit">BEM / day</b></div></label>
-        <div className="terms-preview"><div><span>Estimated gross</span><strong id="listing-gross">588 BEM</strong></div><div><span>Marketplace fee (1.5%)</span><strong id="listing-fee">8.82 BEM</strong></div><div><span>You receive</span><strong className="lime" id="listing-net">579.18 BEM</strong></div></div>
+        <label className="field"><span>Miner</span><select id="listing-miner"><option value="">Connect wallet to load rigs</option></select></label>
+        <div className="field-row"><label className="field"><span>Minimum rental days</span><input id="listing-min-days" type="number" defaultValue="7" min="1" max="365" required/></label><label className="field"><span>Maximum rental days</span><input id="listing-max-days" type="number" defaultValue="30" min="1" max="365" required/></label></div>
+        <label className="field"><span>Daily price</span><div className="input-suffix"><input id="listing-price" type="number" defaultValue="1" min="0.000001" step="0.000001" required/><b>USDT0 / day</b></div></label>
+        <div className="terms-preview"><div><span>Gross at minimum term</span><strong id="listing-gross">7.00 USDT0</strong></div><div><span>Marketplace fee</span><strong id="listing-fee">0.11 USDT0</strong></div><div><span>You receive</span><strong className="lime" id="listing-net">6.89 USDT0</strong></div></div>
         <label className="check-row"><input type="checkbox" required/><span>I understand that mining yield and miner availability can vary.</span></label>
         <button className="button primary wide" type="submit">Create listing</button>
       </form>
@@ -294,19 +294,20 @@ export default function Shell() {
       <button className="modal-close" data-action="close-modal" aria-label="Close">×</button>
       <p className="eyebrow">Rental checkout</p><h2 id="rent-title">Rent <span id="rent-miner-name">miner</span></h2>
       <div className="rent-summary" id="rent-summary"></div>
-      <div className="transaction-details"><div><span>Rental subtotal</span><strong id="rent-subtotal">0 BEM</strong></div><div><span>Protocol fee</span><strong>Included</strong></div><div><span>Network fee</span><strong>~0.002 OKB</strong></div></div>
+      <label className="field"><span>Rental duration</span><div className="input-suffix"><input id="rent-duration" type="number" min="1" max="365" defaultValue="1"/><b>days</b></div><small id="rent-duration-help">Allowed term</small></label>
+      <div className="transaction-details"><div><span>Rental subtotal</span><strong id="rent-subtotal">0 USDT0</strong></div><div><span>Protocol fee</span><strong>Included</strong></div><div><span>Network fee</span><strong>Wallet estimate</strong></div></div>
       <button className="button primary wide" data-action="confirm-rental">Connect wallet to rent</button><p className="microcopy">Temporary mining rights end automatically at expiry.</p>
     </section>
 
     <section className="modal" id="deposit-modal" role="dialog" aria-modal="true" aria-labelledby="deposit-title" hidden>
       <button className="modal-close" data-action="close-modal" aria-label="Close">×</button>
       <p className="eyebrow">Auto Yield Vault</p><h2 id="deposit-title">Deposit &amp; start earning</h2>
-      <div className="token-tabs"><button className="active">USDT</button><button>OKB</button><button>BEM</button></div>
-      <div className="balance-row"><span>Available</span><span id="modal-balance">0.00 USDT</span></div>
-      <label className="amount-input large"><input id="deposit-amount" defaultValue="1,000" inputMode="decimal" aria-label="Deposit amount"/><span>USDT</span></label>
-      <div className="deposit-projection"><span>Projected annual yield</span><strong id="deposit-yield">+184.20 USDT</strong><small>At current 18.42% APY · variable</small></div>
+      <div className="token-tabs"><button className="active" disabled>USDT0</button></div>
+      <div className="balance-row"><span>Available</span><span id="modal-balance">0.00 USDT0</span></div>
+      <label className="amount-input large"><input id="deposit-amount" defaultValue="1" inputMode="decimal" aria-label="Deposit amount"/><span>USDT0</span></label>
+      <div className="deposit-projection"><span>Vault shares quoted</span><strong id="deposit-yield">—</strong><small>Read directly from previewDeposit on X Layer</small></div>
       <button className="button primary wide" data-action="confirm-deposit">Connect wallet to deposit</button>
-      <p className="legal-copy">Wallet and X Layer detection are live. Contract transactions are still preview-only, so no funds will move.</p>
+      <p className="legal-copy">This submits an ERC-20 approval when required, followed by a real vault deposit. Review both wallet requests carefully.</p>
     </section>
 
     <div className="toast-region" id="toast-region" aria-live="polite"></div>

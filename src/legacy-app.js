@@ -1,45 +1,31 @@
 import {
+  cancelMarketplaceListing,
+  createMarketplaceListing,
+  depositToVault,
+  explorerTransactionUrl,
+  formatShares,
+  formatUsdt,
+  parseUsdt,
+  previewDeposit,
+  previewWithdraw,
+  readAccountSnapshot,
+  readMarketplaceListings,
+  readNetworkMiners,
+  readProtocolSnapshot,
+  rentMarketplaceListing,
+  withdrawFromVault
+} from "./contracts.js";
+import {
   XLAYER_CHAIN_ID,
   ensureXLayer,
   findInjectedProvider,
   formatUnits,
   normalizeChainId,
-  readUsdt0Balance,
   shortAddress,
   walletErrorMessage
 } from "./xlayer.js";
 
-const miners = [
-  { id: "vector", name: "Vector-7", circuit: "CIR-0x8F21", initials: "V7", efficiency: 99.2, hash: 184.6, yield: 22.8, price: 42, duration: 14, model: "fixed", status: "Available", color: "lime" },
-  { id: "helix", name: "Helix Prime", circuit: "CIR-0x1A72", initials: "HP", efficiency: 98.7, hash: 156.2, yield: 21.4, price: 39, duration: 7, model: "fixed", status: "Available", color: "cyan" },
-  { id: "nebula", name: "Nebula Core", circuit: "CIR-0x42C9", initials: "NC", efficiency: 97.9, hash: 221.8, yield: 20.9, price: 15, duration: 30, model: "share", status: "Available", color: "orange" },
-  { id: "atlas", name: "Atlas-11", circuit: "CIR-0x77D4", initials: "A11", efficiency: 96.8, hash: 127.4, yield: 19.6, price: 31, duration: 14, model: "fixed", status: "Available", color: "lime" },
-  { id: "quartz", name: "Quartz-X", circuit: "CIR-0x9B11", initials: "QX", efficiency: 95.6, hash: 98.7, yield: 18.7, price: 12, duration: 30, model: "share", status: "Available", color: "cyan" },
-  { id: "flux", name: "Flux Node", circuit: "CIR-0x5E08", initials: "FN", efficiency: 94.9, hash: 112.5, yield: 17.8, price: 24, duration: 7, model: "fixed", status: "Available", color: "orange" }
-];
-
-const ownedMiners = [
-  { ...miners[0], rewards: 684.32, ownerStatus: "Idle" },
-  { ...miners[2], rewards: 412.18, ownerStatus: "Rented · 8d left" },
-  { ...miners[3], rewards: 188.12, ownerStatus: "Listed" }
-];
-
-const allocation = [
-  { name: "Vector-7", circuit: "CIR-0x8F21", initials: "V7", share: 28, efficiency: 99.2, status: "Mining" },
-  { name: "Helix Prime", circuit: "CIR-0x1A72", initials: "HP", share: 23, efficiency: 98.7, status: "Mining" },
-  { name: "Nebula Core", circuit: "CIR-0x42C9", initials: "NC", share: 19, efficiency: 97.9, status: "Mining" },
-  { name: "Atlas-11", circuit: "CIR-0x77D4", initials: "A11", share: 16, efficiency: 96.8, status: "Mining" },
-  { name: "8 more miners", circuit: "Diversified tail", initials: "+8", share: 14, efficiency: 95.4, status: "Active" }
-];
-
-let activities = [
-  { day: "Today", icon: "↗", title: "Vault allocation updated", copy: "Capital rotated into Vector-7 after its efficiency reached 99.2%.", time: "2h ago", unread: true },
-  { day: "Today", icon: "+", title: "Yield harvested", copy: "42.86 BEM was harvested and compounded into your position.", time: "5h ago", unread: true },
-  { day: "Today", icon: "◇", title: "Rental payment received", copy: "Nebula Core generated a 142.00 USDT rental payment.", time: "8h ago", unread: true },
-  { day: "Yesterday", icon: "✓", title: "Miner rental started", copy: "Nebula Core was rented for 14 days by 0x92b1...18e4.", time: "1d ago", unread: false },
-  { day: "Yesterday", icon: "◉", title: "Vault deposit confirmed", copy: "1,000.00 USDT was deposited into the Auto Yield Vault.", time: "1d ago", unread: false },
-  { day: "Nov 23", icon: "⌘", title: "Atlas-11 listed", copy: "Your 14-day fixed-price listing is live on the marketplace.", time: "3d ago", unread: false }
-];
+let activities = [];
 
 const state = {
   connected: false,
@@ -48,136 +34,216 @@ const state = {
   providerType: localStorage.getItem("tapeyield-wallet-provider") || null,
   wallet: null,
   chainId: null,
-  usdt0Balance: 0n,
   okbBalance: 0n,
   listenersProvider: null,
   page: location.hash.replace("#", "") || "dashboard",
-  activeMiner: null,
-  vaultMode: "deposit"
+  activeListing: null,
+  vaultMode: "deposit",
+  protocol: null,
+  accountData: null,
+  networkMiners: [],
+  listings: [],
+  busy: false,
+  lastError: null
 };
 
 const qs = (selector, root = document) => root.querySelector(selector);
 const qsa = (selector, root = document) => [...root.querySelectorAll(selector)];
 const format = (value, digits = 0) => Number(value).toLocaleString(undefined, { minimumFractionDigits: digits, maximumFractionDigits: digits });
+const nowSeconds = () => Math.floor(Date.now() / 1000);
+
+function safeAmount(value) {
+  const normalized = String(value || "").replace(/,/g, "").trim();
+  if (!/^\d+(\.\d{0,6})?$/.test(normalized) || Number(normalized) <= 0) {
+    throw new Error("Enter a valid USDT0 amount greater than zero");
+  }
+  return normalized;
+}
 
 function minerAvatar(miner) {
   return `<span class="miner-avatar" data-tone="${miner.color || "lime"}">${miner.initials}</span>`;
 }
 
+function powerLabel(value) {
+  if (value === null || value === undefined) return "Unavailable";
+  return BigInt(value).toLocaleString("en-US");
+}
+
+function minerStatus(miner) {
+  if (!miner.verified) return "Unverified";
+  if (miner.isRented) return `Rented until ${new Date(miner.rental.endsAt * 1000).toLocaleDateString()}`;
+  return "Available";
+}
+
 function renderTopMiners() {
-  qs("#top-miners-body").innerHTML = miners.slice(0, 4).map((m, index) => `
-    <tr data-rent="${m.id}">
-      <td><div class="miner-cell">${minerAvatar(m)}<span><strong>${m.name}</strong><small>${m.circuit}</small></span></div></td>
-      <td><div class="efficiency"><span>${m.efficiency}%</span><span class="efficiency-bar"><i style="width:${m.efficiency}%"></i></span></div></td>
-      <td>${m.hash} TH/s</td><td class="lime">${m.yield}%</td>
-      <td><span class="status-chip ${index === 2 ? "rented" : ""}">${index === 2 ? "Rented" : "Available"}</span></td>
+  const target = qs("#top-miners-body");
+  if (!state.networkMiners.length) {
+    target.innerHTML = `<tr><td colspan="5" class="empty-cell">No TapeOut rig data is currently available.</td></tr>`;
+    return;
+  }
+  target.innerHTML = state.networkMiners.slice(0, 4).map(miner => `
+    <tr>
+      <td><div class="miner-cell">${minerAvatar(miner)}<span><strong>${miner.name}</strong><small>${miner.circuit}</small></span></div></td>
+      <td><span class="status-chip ${miner.verified ? "" : "rented"}">${miner.verified ? "Verified" : "Unavailable"}</span></td>
+      <td>${powerLabel(miner.power)}</td>
+      <td class="lime">${miner.marksAvailable ? miner.marks.toLocaleString("en-US") : "Unavailable"}</td>
+      <td>${miner.syncedAt ? new Date(miner.syncedAt * 1000).toLocaleDateString() : "Unknown"}</td>
     </tr>`).join("");
 }
 
 function renderRecent() {
-  qs("#recent-listings").innerHTML = miners.slice(0, 3).map(m => `
-    <article class="mini-listing" data-rent="${m.id}" tabindex="0">
-      <div class="mini-listing-top">${minerAvatar(m)}<div><h3>${m.name}</h3><small>${m.circuit} · Verified</small></div></div>
-      <div class="mini-listing-stats"><span>Efficiency<strong>${m.efficiency}%</strong></span><span>Hashrate<strong>${m.hash} TH/s</strong></span><span>Terms<strong class="mini-listing-price">${m.model === "share" ? `${m.price}% share` : `${m.price} BEM/day`}</strong></span></div>
-    </article>`).join("");
+  const target = qs("#recent-listings");
+  const listings = state.listings.slice(-3).reverse();
+  target.innerHTML = listings.length ? listings.map(miner => `
+    <article class="mini-listing" data-rent="${miner.listingId}" tabindex="0">
+      <div class="mini-listing-top">${minerAvatar(miner)}<div><h3>${miner.name}</h3><small>${miner.circuit} · ${miner.verified ? "Verified" : "Data unavailable"}</small></div></div>
+      <div class="mini-listing-stats"><span>Raw power<strong>${powerLabel(miner.power)}</strong></span><span>Marks<strong>${miner.marksAvailable ? miner.marks.toLocaleString("en-US") : "—"}</strong></span><span>Rate<strong class="mini-listing-price">${formatUsdt(miner.dailyRate)} USDT0/day</strong></span></div>
+    </article>`).join("") : `<div class="empty-state"><strong>No active listings yet</strong><p>Connect a wallet that owns a TapeOut Rig Voucher to create the first listing.</p></div>`;
 }
 
 function renderMarket() {
   const query = (qs("#market-search")?.value || "").toLowerCase();
   const activeFilter = qs(".filter.active")?.dataset.filter || "all";
-  const sort = qs("#market-sort")?.value || "efficiency";
-  const list = miners.filter(m => (activeFilter === "all" || m.model === activeFilter) && `${m.name} ${m.circuit}`.toLowerCase().includes(query));
-  list.sort((a, b) => sort === "price" ? a.price - b.price : sort === "yield" ? b.yield - a.yield : b.efficiency - a.efficiency);
+  const sort = qs("#market-sort")?.value || "newest";
+  const list = state.listings.filter(miner => {
+    const searchable = `${miner.name} ${miner.circuit} ${miner.owner} ${miner.listingId}`.toLowerCase();
+    if (!searchable.includes(query)) return false;
+    if (activeFilter === "available") return !miner.isRented;
+    if (activeFilter === "rented") return miner.isRented;
+    return true;
+  });
+  list.sort((a, b) => sort === "price"
+    ? Number(a.dailyRate - b.dailyRate)
+    : sort === "power"
+      ? Number(b.power - a.power)
+      : Number(b.listingId - a.listingId));
   qs("#market-count").textContent = list.length;
-  qs("#market-grid").innerHTML = list.length ? list.map(m => `
+  qs("#market-grid").innerHTML = list.length ? list.map(miner => `
     <article class="market-card">
-      <div class="market-card-head">${minerAvatar(m)}<div><h3>${m.name}</h3><p>${m.circuit} · X Layer</p></div><span class="verified-tick">✓ Verified</span></div>
-      <div class="market-card-metrics"><div><span>Efficiency</span><strong>${m.efficiency}%</strong></div><div><span>Hashrate</span><strong>${m.hash} TH/s</strong></div><div><span>Projected yield</span><strong class="lime">${m.yield}%</strong></div></div>
-      <div class="rent-terms"><span>${m.model === "fixed" ? "Rental price" : "Owner share"}<strong>${m.model === "fixed" ? `${m.price} BEM/day` : `${m.price}% of yield`}</strong><small>${m.duration}-day term</small></span><b class="model-chip">${m.model === "fixed" ? "Fixed price" : "Revenue share"}</b></div>
-      <button class="button secondary" data-rent="${m.id}">View &amp; rent</button>
-    </article>`).join("") : `<div class="panel" style="grid-column:1/-1;padding:40px;text-align:center;color:var(--muted)">No listings match those filters.</div>`;
+      <div class="market-card-head">${minerAvatar(miner)}<div><h3>${miner.name}</h3><p>${miner.circuit} · X Layer</p></div><span class="verified-tick">${miner.verified ? "✓ Verified" : "Data unavailable"}</span></div>
+      <div class="market-card-metrics"><div><span>Raw power</span><strong>${powerLabel(miner.power)}</strong></div><div><span>Marks</span><strong>${miner.marksAvailable ? miner.marks.toLocaleString("en-US") : "—"}</strong></div><div><span>Status</span><strong class="lime">${minerStatus(miner)}</strong></div></div>
+      <div class="rent-terms"><span>Daily rate<strong>${formatUsdt(miner.dailyRate)} USDT0</strong><small>${miner.minRentalDays}–${miner.maxRentalDays} day term</small></span><b class="model-chip">Fixed price</b></div>
+      <button class="button secondary" data-rent="${miner.listingId}" ${miner.isRented ? "disabled" : ""}>${miner.isRented ? "Currently rented" : "View &amp; rent"}</button>
+    </article>`).join("") : `<div class="empty-state market-empty"><strong>No active on-chain listings match</strong><p>Listings created through the TapeYield marketplace will appear here after confirmation.</p></div>`;
+
+  const rates = state.listings.map(item => item.dailyRate);
+  qs("#market-min-rate").textContent = rates.length ? `${formatUsdt(rates.reduce((a, b) => a < b ? a : b))} USDT0/day` : "—";
 }
 
 function renderOwned() {
-  qs("#owned-list").innerHTML = ownedMiners.map(m => `
-    <article class="owned-card">
-      <div class="miner-cell">${minerAvatar(m)}<span><strong>${m.name}</strong><small>${m.circuit} · Credential verified</small></span></div>
-      <div class="owned-stat"><span>Efficiency</span><strong>${m.efficiency}%</strong></div>
-      <div class="owned-stat"><span>Claimable</span><strong class="lime">${format(m.rewards, 2)} BEM</strong></div>
-      <div class="owned-stat"><span>Status</span><strong>${m.ownerStatus}</strong></div>
-      <div class="owned-actions"><button class="button secondary" data-action="claim-single" data-miner="${m.name}">Claim</button><button class="button ${m.ownerStatus === "Idle" ? "primary" : "secondary"}" data-action="open-listing">${m.ownerStatus === "Idle" ? "List for rent" : "Manage"}</button></div>
-    </article>`).join("");
+  const miners = state.accountData?.miners || [];
+  const target = qs("#owned-list");
+  if (!state.connected) {
+    target.innerHTML = `<div class="empty-state"><strong>Wallet not connected</strong><p>Connect on X Layer to read your TapeOut Rig Vouchers.</p></div>`;
+    return;
+  }
+  if (!miners.length) {
+    target.innerHTML = `<div class="empty-state"><strong>No TapeOut rigs found</strong><p>This address does not currently own an enumerable Rig Voucher on X Layer.</p></div>`;
+    return;
+  }
+  target.innerHTML = miners.map(miner => {
+    const listing = state.listings.find(item => item.minerId.toLowerCase() === miner.minerId.toLowerCase());
+    return `
+      <article class="owned-card">
+        <div class="miner-cell">${minerAvatar(miner)}<span><strong>${miner.name}</strong><small>${miner.circuit} · ${miner.verified ? "Credential verified" : "Credential data unavailable"}</small></span></div>
+        <div class="owned-stat"><span>Raw power</span><strong>${powerLabel(miner.power)}</strong></div>
+        <div class="owned-stat"><span>Marks</span><strong class="lime">${miner.marksAvailable ? miner.marks.toLocaleString("en-US") : "Unavailable"}</strong></div>
+        <div class="owned-stat"><span>Status</span><strong>${listing ? minerStatus(listing) : "Unlisted"}</strong></div>
+        <div class="owned-actions">${listing
+          ? `<button class="button secondary" data-cancel-listing="${listing.listingId}">Cancel listing</button>`
+          : `<button class="button primary" data-list-miner="${miner.voucherId}">List for rent</button>`}
+        </div>
+      </article>`;
+  }).join("");
 }
 
 function renderAllocation() {
-  qs("#allocation-list").innerHTML = allocation.map(m => `
-    <div class="allocation-row"><div class="miner-cell"><span class="miner-avatar">${m.initials}</span><span><strong>${m.name}</strong><small>${m.circuit}</small></span></div><span class="allocation-progress"><i style="width:${Math.min(m.share * 3, 100)}%"></i></span><strong>${m.share}%</strong><span>${m.efficiency}% eff.</span></div>`).join("");
+  const protocol = state.protocol;
+  const target = qs("#allocation-list");
+  if (!protocol) {
+    target.innerHTML = `<div class="empty-state"><p>Loading vault accounting…</p></div>`;
+    return;
+  }
+  const total = protocol.totalAssets;
+  const idleShare = total > 0n ? Number(protocol.availableLiquidity * 10000n / total) / 100 : 0;
+  const allocatedShare = total > 0n ? Number(protocol.allocatedAssets * 10000n / total) / 100 : 0;
+  target.innerHTML = [
+    { name: "Idle liquidity", initials: "IL", value: protocol.availableLiquidity, share: idleShare },
+    { name: "Miner allocations", initials: "MA", value: protocol.allocatedAssets, share: allocatedShare }
+  ].map(item => `<div class="allocation-row"><div class="miner-cell"><span class="miner-avatar">${item.initials}</span><span><strong>${item.name}</strong><small>${formatUsdt(item.value)} USDT0</small></span></div><span class="allocation-progress"><i style="width:${Math.min(item.share, 100)}%"></i></span><strong>${format(item.share, 2)}%</strong><span>On-chain</span></div>`).join("");
 }
 
 function renderActivity() {
   let lastDay = "";
-  qs("#activity-feed").innerHTML = activities.map(item => {
+  const target = qs("#activity-feed");
+  target.innerHTML = activities.length ? activities.map(item => {
     const day = item.day !== lastDay ? `<div class="activity-day">${item.day}</div>` : "";
     lastDay = item.day;
-    return `${day}<article class="activity-item ${item.unread ? "unread" : ""}"><span class="activity-icon">${item.icon}</span><div class="activity-copy"><strong>${item.title}</strong><p>${item.copy}</p></div><time class="activity-time">${item.time}</time></article>`;
-  }).join("");
-  const unread = activities.filter(a => a.unread).length;
-  qsa(".notification-badge").forEach(el => { el.textContent = unread; el.hidden = unread === 0; });
-  qsa(".unread-dot").forEach(el => el.hidden = unread === 0);
+    const copy = item.url ? `<a href="${item.url}" target="_blank" rel="noreferrer">${item.copy} View transaction ↗</a>` : `<p>${item.copy}</p>`;
+    return `${day}<article class="activity-item ${item.unread ? "unread" : ""}"><span class="activity-icon">${item.icon}</span><div class="activity-copy"><strong>${item.title}</strong>${copy}</div><time class="activity-time">${item.time}</time></article>`;
+  }).join("") : `<div class="empty-state"><strong>No session transactions</strong><p>Confirmed TapeYield transactions from this browser session will appear here with explorer links.</p></div>`;
+  const unread = activities.filter(activity => activity.unread).length;
+  qsa(".notification-badge").forEach(element => { element.textContent = unread; element.hidden = unread === 0; });
+  qsa(".unread-dot").forEach(element => { element.hidden = unread === 0; });
+}
+
+function updateProtocolUI() {
+  const protocol = state.protocol;
+  if (!protocol) return;
+  qs("#block-number").textContent = protocol.blockNumber.toLocaleString("en-US");
+  qs("#metric-tvl").textContent = `${formatUsdt(protocol.totalAssets)} USDT0`;
+  qs("#metric-power").textContent = protocol.totalPowerAvailable ? powerLabel(protocol.totalPower) : "Unavailable";
+  qs("#metric-miners").textContent = protocol.totalSupply.toLocaleString("en-US");
+  qs("#metric-listings").textContent = protocol.listingCount.toLocaleString("en-US");
+  qsa("[data-vault-total-assets]").forEach(element => { element.textContent = `${formatUsdt(protocol.totalAssets)} USDT0`; });
+  qsa("[data-vault-liquidity]").forEach(element => { element.textContent = `${formatUsdt(protocol.availableLiquidity)} USDT0`; });
+  qsa("[data-vault-performance-fee]").forEach(element => { element.textContent = `${format(Number(protocol.performanceFeeBps) / 100, 2)}%`; });
+  qs("#marketplace-fee").textContent = `${format(Number(protocol.platformFeeBps) / 100, 2)}%`;
+  qs("#last-updated").textContent = "just now";
+}
+
+function updateAccountUI() {
+  const data = state.accountData;
+  qs("#owned-count").textContent = data ? data.voucherBalance.toLocaleString("en-US") : "0";
+  qs("#owner-power").textContent = data?.accountPowerAvailable ? powerLabel(data.accountPower) : "—";
+  qs("#owner-vault-assets").textContent = data ? `${formatUsdt(data.vaultAssets)} USDT0` : "0.00 USDT0";
+  qs("#owner-shares").textContent = data ? `${formatShares(data.shareBalance)} tySHARE` : "0.0000 tySHARE";
+  renderOwned();
 }
 
 function updateWalletUI() {
   const accountLabel = shortAddress(state.account);
-  const walletLabel = state.connected
-    ? accountLabel
-    : state.account
-      ? "Switch to X Layer"
-      : "Connect wallet";
-  const usdt0Balance = state.connected ? formatUnits(state.usdt0Balance, 6) : "0.00";
-
-  qsa(".wallet-label").forEach(el => { el.textContent = walletLabel; });
+  const walletLabel = state.connected ? accountLabel : state.account ? "Switch to X Layer" : "Connect wallet";
+  const usdt0Balance = state.accountData?.usdt0Balance || 0n;
+  const vaultBalance = state.accountData?.maxWithdraw || 0n;
+  qsa(".wallet-label").forEach(element => { element.textContent = walletLabel; });
   qs("#wallet-button").classList.toggle("connected", state.connected);
   qs("#wallet-button").classList.toggle("wrong-network", Boolean(state.account && !state.connected));
   qs("#wallet-button").title = state.connected
     ? `${state.wallet} · ${state.account} · ${formatUnits(state.okbBalance, 18, 4)} OKB`
-    : state.account
-      ? "Switch this wallet to X Layer mainnet"
-      : "Connect OKX Wallet, MetaMask, or another EVM wallet";
+    : state.account ? "Switch this wallet to X Layer mainnet" : "Connect OKX Wallet, MetaMask, or another EVM wallet";
   qs("#miner-wallet-banner").classList.toggle("hidden", state.connected);
-  qs("#wallet-balance").textContent = `${usdt0Balance} USDT0`;
-  qs("#modal-balance").textContent = `${usdt0Balance} USDT0`;
-  qsa('[data-action="quick-vault-action"]').forEach(el => {
-    el.textContent = state.connected
-      ? `Preview ${state.vaultMode} — no funds`
-      : `${state.account ? "Switch network" : "Connect wallet"} to ${state.vaultMode}`;
-  });
-  qsa('[data-action="confirm-deposit"]').forEach(el => {
-    el.textContent = state.connected ? "Preview deposit — no funds" : "Connect wallet to deposit";
-  });
-  qsa('[data-action="confirm-rental"]').forEach(el => {
-    el.textContent = state.connected ? "Preview rental — no funds" : "Connect wallet to rent";
-  });
-
+  qs("#wallet-balance").textContent = `${formatUsdt(state.vaultMode === "deposit" ? usdt0Balance : vaultBalance)} USDT0`;
+  qs("#modal-balance").textContent = `${formatUsdt(usdt0Balance)} USDT0`;
+  qs('[data-action="quick-vault-action"]').textContent = state.connected
+    ? `${state.vaultMode === "deposit" ? "Deposit" : "Withdraw"} USDT0`
+    : `${state.account ? "Switch network" : "Connect wallet"} to ${state.vaultMode}`;
+  qs('[data-action="confirm-deposit"]').textContent = state.connected ? "Deposit USDT0" : "Connect wallet to deposit";
+  qs('[data-action="confirm-rental"]').textContent = state.connected ? "Rent on X Layer" : "Connect wallet to rent";
   const networkPill = qs("#network-pill");
   networkPill?.classList.toggle("connected", state.connected);
   networkPill?.classList.toggle("wrong-network", Boolean(state.account && !state.connected));
-  if (qs("#network-label")) {
-    qs("#network-label").textContent = state.connected ? "X Layer" : state.account ? "Wrong network" : "X Layer";
-  }
-  if (qs("#tapesend-endpoint")) qs("#tapesend-endpoint").textContent = accountLabel || "Not connected";
-  if (qs("#tapesend-delivery")) qs("#tapesend-delivery").textContent = "Preview only";
-  if (qs("#wallet-integration-status")) {
-    qs("#wallet-integration-status").textContent = state.connected
-      ? `Wallet live · ${accountLabel}`
-      : "Live wallet connection · contract actions in preview";
-  }
+  qs("#network-label").textContent = state.connected ? "X Layer" : state.account ? "Wrong network" : "X Layer";
+  qs("#tapesend-endpoint").textContent = accountLabel || "Not connected";
+  qs("#wallet-integration-status").textContent = state.connected ? `On-chain actions live · ${accountLabel}` : "Live X Layer reads · connect to transact";
+  updateAccountUI();
 }
 
 function navigate(page, updateHash = true) {
   const valid = qs(`#page-${page}`) ? page : "dashboard";
   state.page = valid;
-  qsa(".page").forEach(el => el.classList.toggle("active", el.id === `page-${valid}`));
-  qsa("[data-page]").forEach(el => el.classList.toggle("active", el.dataset.page === valid));
+  qsa(".page").forEach(element => element.classList.toggle("active", element.id === `page-${valid}`));
+  qsa("[data-page]").forEach(element => element.classList.toggle("active", element.dataset.page === valid));
   if (updateHash) history.replaceState(null, "", `#${valid}`);
   document.title = `${qs(`#page-${valid}`).dataset.title} — TapeYield`;
   window.scrollTo({ top: 0, behavior: "smooth" });
@@ -192,14 +258,63 @@ function openModal(id) {
 }
 
 function closeModals() {
-  qsa(".modal").forEach(m => m.hidden = true);
+  qsa(".modal").forEach(modal => { modal.hidden = true; });
   qs("#modal-backdrop").hidden = true;
   document.body.style.overflow = "";
 }
 
+function showToast(message, type = "info") {
+  const toast = document.createElement("div");
+  toast.className = `toast ${type}`;
+  toast.textContent = message;
+  qs("#toast-region").append(toast);
+  setTimeout(() => toast.classList.add("out"), 4300);
+  setTimeout(() => toast.remove(), 4600);
+}
+
+function transactionError(error) {
+  const message = walletErrorMessage(error);
+  if (message.includes("insufficient allowance")) return "USDT0 approval was insufficient";
+  if (message.includes("PriceExceedsLimit")) return "The listing price changed; refresh and try again";
+  if (message.includes("user rejected") || message.includes("User rejected")) return "Wallet request was cancelled";
+  return message.replace(/^ContractFunctionExecutionError:\s*/, "");
+}
+
+function addTransactionActivity(icon, title, copy, hash) {
+  activities.unshift({ day: "Today", icon, title, copy, url: explorerTransactionUrl(hash), time: "now", unread: true });
+  renderActivity();
+}
+
+async function withTransaction(label, operation, onSuccess) {
+  if (state.busy) return;
+  state.busy = true;
+  qsa("button").forEach(button => { if (button.matches('[data-action="confirm-deposit"], [data-action="confirm-rental"], [data-action="quick-vault-action"], #listing-form button[type="submit"]')) button.disabled = true; });
+  try {
+    await ensureXLayer(state.provider);
+    state.chainId = XLAYER_CHAIN_ID;
+    state.connected = true;
+    const result = await operation(message => showToast(message));
+    showToast(`${label} confirmed on X Layer`, "success");
+    onSuccess(result);
+    closeModals();
+    await safeRefresh();
+  } catch (error) {
+    console.error(error);
+    showToast(transactionError(error), "error");
+  } finally {
+    state.busy = false;
+    qsa("button").forEach(button => { if (button.matches('[data-action="confirm-deposit"], [data-action="confirm-rental"], [data-action="quick-vault-action"], #listing-form button[type="submit"]')) button.disabled = false; });
+  }
+}
+
+async function requireWallet() {
+  if (state.connected) return true;
+  return connectWallet();
+}
+
 async function connectWallet() {
   if (state.connected) {
-    await refreshWalletData();
+    await safeRefresh();
     showToast(`${state.wallet} connected on X Layer`);
     return true;
   }
@@ -208,12 +323,11 @@ async function connectWallet() {
       await ensureXLayer(state.provider);
       state.chainId = XLAYER_CHAIN_ID;
       state.connected = true;
-      await refreshWalletData();
-      updateWalletUI();
+      await safeRefresh();
       showToast("Wallet switched to X Layer mainnet");
       return true;
     } catch (error) {
-      showToast(walletErrorMessage(error));
+      showToast(walletErrorMessage(error), "error");
       return false;
     }
   }
@@ -229,27 +343,49 @@ function clearWalletState() {
   state.connected = false;
   state.account = null;
   state.chainId = null;
-  state.usdt0Balance = 0n;
   state.okbBalance = 0n;
+  state.accountData = null;
   updateWalletUI();
 }
 
-async function refreshWalletData() {
-  if (!state.provider || !state.account || !state.connected) return;
-  try {
-    const [usdt0Balance, okbBalance, blockNumber] = await Promise.all([
-      readUsdt0Balance(state.provider, state.account),
-      state.provider.request({ method: "eth_getBalance", params: [state.account, "latest"] }).then(BigInt),
-      state.provider.request({ method: "eth_blockNumber" }).then(BigInt)
+async function refreshOnChainData() {
+  const [protocol, networkMiners, listings] = await Promise.all([
+    readProtocolSnapshot(),
+    readNetworkMiners(),
+    readMarketplaceListings()
+  ]);
+  state.protocol = protocol;
+  state.networkMiners = networkMiners;
+  state.listings = listings;
+  if (state.provider && state.account && state.connected) {
+    const [accountData, okbBalance] = await Promise.all([
+      readAccountSnapshot(state.account),
+      state.provider.request({ method: "eth_getBalance", params: [state.account, "latest"] }).then(BigInt)
     ]);
-    state.usdt0Balance = usdt0Balance;
+    state.accountData = accountData;
     state.okbBalance = okbBalance;
-    qs("#block-number").textContent = blockNumber.toLocaleString("en-US");
-    qs("#last-updated").textContent = "just now";
-  } catch (error) {
-    console.warn("Unable to refresh X Layer wallet data", error);
   }
+  updateProtocolUI();
+  renderTopMiners();
+  renderRecent();
+  renderMarket();
+  renderOwned();
+  renderAllocation();
+  populateListingMiners();
   updateWalletUI();
+}
+
+async function safeRefresh() {
+  try {
+    await refreshOnChainData();
+    state.lastError = null;
+  } catch (error) {
+    const wasUnavailable = Boolean(state.lastError);
+    state.lastError = error;
+    console.error("Unable to refresh X Layer data", error);
+    qs("#last-updated").textContent = "unavailable";
+    if (!wasUnavailable) showToast("X Layer data could not be refreshed. Check your connection.", "error");
+  }
 }
 
 function bindProviderListeners(provider) {
@@ -263,14 +399,13 @@ function bindProviderListeners(provider) {
     }
     state.account = accounts[0];
     state.connected = state.chainId === XLAYER_CHAIN_ID;
-    await refreshWalletData();
-    updateWalletUI();
+    await safeRefresh();
   });
   provider.on("chainChanged", async chainId => {
     state.chainId = normalizeChainId(chainId);
     state.connected = Boolean(state.account && state.chainId === XLAYER_CHAIN_ID);
-    if (state.connected) await refreshWalletData();
-    updateWalletUI();
+    if (state.connected) await safeRefresh();
+    else updateWalletUI();
     showToast(state.connected ? "Connected to X Layer mainnet" : "Switch to X Layer to continue");
   });
   provider.on("disconnect", () => clearWalletState());
@@ -279,15 +414,13 @@ function bindProviderListeners(provider) {
 async function connectSelectedWallet(providerType) {
   const provider = findInjectedProvider(providerType, window);
   if (!provider) {
-    showToast(providerType === "okx" ? "OKX Wallet was not detected" : "No compatible browser wallet was detected");
+    showToast(providerType === "okx" ? "OKX Wallet was not detected" : "No compatible browser wallet was detected", "error");
     return;
   }
-
   try {
     const accounts = await provider.request({ method: "eth_requestAccounts" });
     if (!accounts?.[0]) throw new Error("Wallet returned no account");
     await ensureXLayer(provider);
-
     state.provider = provider;
     state.providerType = providerType;
     state.wallet = walletName(providerType);
@@ -295,27 +428,19 @@ async function connectSelectedWallet(providerType) {
     state.chainId = XLAYER_CHAIN_ID;
     state.connected = true;
     localStorage.setItem("tapeyield-wallet-provider", providerType);
-    localStorage.removeItem("tapeyield-connected");
-    localStorage.removeItem("tapeyield-wallet");
     bindProviderListeners(provider);
     closeModals();
-    await refreshWalletData();
-    showToast(`${state.wallet} connected to X Layer`);
+    await safeRefresh();
+    showToast(`${state.wallet} connected to X Layer`, "success");
   } catch (error) {
-    showToast(walletErrorMessage(error));
+    showToast(walletErrorMessage(error), "error");
   }
 }
 
 async function restoreWallet() {
-  if (!state.providerType) {
-    updateWalletUI();
-    return;
-  }
+  if (!state.providerType) return updateWalletUI();
   const provider = findInjectedProvider(state.providerType, window);
-  if (!provider) {
-    updateWalletUI();
-    return;
-  }
+  if (!provider) return updateWalletUI();
   try {
     const [accounts, chainId] = await Promise.all([
       provider.request({ method: "eth_accounts" }),
@@ -327,171 +452,246 @@ async function restoreWallet() {
     state.chainId = normalizeChainId(chainId);
     state.connected = Boolean(state.account && state.chainId === XLAYER_CHAIN_ID);
     bindProviderListeners(provider);
-    if (state.connected) await refreshWalletData();
+    if (state.connected) await safeRefresh();
   } catch (error) {
     console.warn("Unable to restore wallet session", error);
   }
   updateWalletUI();
 }
 
-function showRent(minerId) {
-  const miner = miners.find(m => m.id === minerId);
-  if (!miner) return;
-  state.activeMiner = miner;
-  qs("#rent-miner-name").textContent = miner.name;
-  qs("#rent-summary").innerHTML = `${minerAvatar(miner)}<div><strong>${miner.name}</strong><span>${miner.hash} TH/s · ${miner.efficiency}% efficiency · ${miner.duration} days</span></div>`;
-  qs("#rent-subtotal").textContent = miner.model === "fixed" ? `${format(miner.price * miner.duration)} BEM` : `${miner.price}% of mined yield`;
+function showRent(listingId) {
+  const listing = state.listings.find(item => item.listingId === BigInt(listingId));
+  if (!listing || listing.isRented) return;
+  state.activeListing = listing;
+  qs("#rent-miner-name").textContent = listing.name;
+  qs("#rent-summary").innerHTML = `${minerAvatar(listing)}<div><strong>${listing.name}</strong><span>Power ${powerLabel(listing.power)} · ${listing.verified ? "Verified" : "Data unavailable"}</span></div>`;
+  const duration = qs("#rent-duration");
+  duration.min = listing.minRentalDays;
+  duration.max = listing.maxRentalDays;
+  duration.value = listing.minRentalDays;
+  updateRentalPreview();
   openModal("rent-modal");
   updateWalletUI();
 }
 
-function completeTransaction(kind) {
-  if (!state.connected) { connectWallet(); return; }
-  closeModals();
-  const messages = {
-    deposit: "Deposit preview complete — no funds moved",
-    withdraw: "Withdrawal preview complete — no funds moved",
-    rental: `${state.activeMiner?.name || "Miner"} rental preview complete — no funds moved`,
-    listing: "Listing preview complete — nothing was submitted on-chain",
-    claim: "Reward claim preview complete — no transaction was submitted"
-  };
-  showToast(messages[kind]);
-  if (kind === "deposit") activities.unshift({ day: "Today", icon: "◉", title: "Vault deposit previewed", copy: "Preview only: no USDT0 approval or deposit transaction was submitted.", time: "now", unread: true });
-  if (kind === "withdraw") activities.unshift({ day: "Today", icon: "↙", title: "Vault withdrawal previewed", copy: "Preview only: no vault shares were redeemed.", time: "now", unread: true });
-  if (kind === "rental") activities.unshift({ day: "Today", icon: "✓", title: "Miner rental previewed", copy: `Preview only: ${state.activeMiner.name} was not rented on-chain.`, time: "now", unread: true });
-  if (kind === "listing") activities.unshift({ day: "Today", icon: "⌘", title: "Miner listing previewed", copy: "Preview only: the listing was not published on-chain.", time: "now", unread: true });
-  renderActivity();
+function updateRentalPreview() {
+  if (!state.activeListing) return;
+  const days = Number(qs("#rent-duration").value || 0);
+  const valid = Number.isInteger(days) && days >= state.activeListing.minRentalDays && days <= state.activeListing.maxRentalDays;
+  qs("#rent-subtotal").textContent = valid ? `${formatUsdt(state.activeListing.dailyRate * BigInt(days))} USDT0` : "Invalid duration";
+  qs("#rent-duration-help").textContent = `Allowed: ${state.activeListing.minRentalDays}–${state.activeListing.maxRentalDays} days`;
 }
 
-function showToast(message) {
-  const toast = document.createElement("div");
-  toast.className = "toast";
-  toast.textContent = message;
-  qs("#toast-region").append(toast);
-  setTimeout(() => toast.classList.add("out"), 3300);
-  setTimeout(() => toast.remove(), 3600);
+function populateListingMiners(selectedVoucherId = null) {
+  const select = qs("#listing-miner");
+  if (!select) return;
+  const listedIds = new Set(state.listings.map(item => item.minerId.toLowerCase()));
+  const eligible = (state.accountData?.miners || []).filter(miner => !listedIds.has(miner.minerId.toLowerCase()));
+  select.innerHTML = eligible.length
+    ? eligible.map(miner => `<option value="${miner.voucherId}">${miner.name} · ${miner.circuit}</option>`).join("")
+    : `<option value="">No unlisted rigs available</option>`;
+  if (selectedVoucherId !== null) select.value = String(selectedVoucherId);
 }
 
-function updateVaultPreview(source = qs("#vault-quick-amount")) {
-  const amount = Number(String(source.value).replace(/,/g, "")) || 0;
-  if (source === qs("#vault-quick-amount")) {
-    qs("#share-preview").textContent = `${format(amount / 1.0015, 2)} hsUSDT`;
-    qs("#yield-preview").textContent = `${format(amount * .1842, 2)} USDT`;
-  } else {
-    qs("#deposit-yield").textContent = `+${format(amount * .1842, 2)} USDT`;
+async function openListing(voucherId = null) {
+  if (!await requireWallet()) return;
+  populateListingMiners(voucherId);
+  if (!qs("#listing-miner").value) {
+    showToast("This wallet has no unlisted TapeOut Rig Voucher", "error");
+    return;
+  }
+  openModal("listing-modal");
+  updateListingPreview();
+}
+
+async function submitListing() {
+  if (!await requireWallet()) return;
+  const voucherId = qs("#listing-miner").value;
+  const dailyRate = safeAmount(qs("#listing-price").value);
+  const minDays = Number(qs("#listing-min-days").value);
+  const maxDays = Number(qs("#listing-max-days").value);
+  if (!voucherId) throw new Error("Select an unlisted TapeOut rig");
+  if (!Number.isInteger(minDays) || !Number.isInteger(maxDays) || minDays < 1 || maxDays < minDays || maxDays > 365) {
+    throw new Error("Rental duration must be between 1 and 365 days, with maximum not below minimum");
+  }
+  await withTransaction("Listing", onProgress => createMarketplaceListing({
+    provider: state.provider,
+    account: state.account,
+    voucherId: BigInt(voucherId),
+    dailyRate,
+    minDays,
+    maxDays,
+    onProgress
+  }), result => addTransactionActivity("⌘", "Miner listed", `Rig #${voucherId} is live at ${dailyRate} USDT0 per day.`, result.hash));
+}
+
+async function submitRental() {
+  if (!await requireWallet() || !state.activeListing) return;
+  const durationDays = Number(qs("#rent-duration").value);
+  if (!Number.isInteger(durationDays) || durationDays < state.activeListing.minRentalDays || durationDays > state.activeListing.maxRentalDays) {
+    showToast(`Choose ${state.activeListing.minRentalDays}–${state.activeListing.maxRentalDays} rental days`, "error");
+    return;
+  }
+  const listing = state.activeListing;
+  await withTransaction("Rental", onProgress => rentMarketplaceListing({
+    provider: state.provider,
+    account: state.account,
+    listing,
+    durationDays,
+    onProgress
+  }), result => addTransactionActivity("✓", "Miner rental started", `${listing.name} was rented for ${durationDays} days.`, result.hash));
+}
+
+async function submitVault(mode, source) {
+  if (!await requireWallet()) return;
+  let amount;
+  try {
+    amount = safeAmount(source.value);
+    const raw = parseUsdt(amount);
+    const available = mode === "deposit" ? state.accountData.usdt0Balance : state.accountData.maxWithdraw;
+    if (raw > available) throw new Error(`Amount exceeds your available ${mode === "deposit" ? "USDT0 balance" : "vault liquidity"}`);
+  } catch (error) {
+    showToast(error.message, "error");
+    return;
+  }
+  const operation = mode === "deposit" ? depositToVault : withdrawFromVault;
+  const title = mode === "deposit" ? "Vault deposit" : "Vault withdrawal";
+  await withTransaction(title, onProgress => operation({ provider: state.provider, account: state.account, amount, onProgress }), result => {
+    addTransactionActivity(mode === "deposit" ? "◉" : "↙", `${title} confirmed`, `${amount} USDT0 ${mode === "deposit" ? "was deposited" : "was withdrawn"}.`, result.hash);
+  });
+}
+
+async function cancelListing(listingId) {
+  if (!await requireWallet()) return;
+  await withTransaction("Listing cancellation", onProgress => cancelMarketplaceListing({
+    provider: state.provider,
+    account: state.account,
+    listingId: BigInt(listingId),
+    onProgress
+  }), result => addTransactionActivity("×", "Listing cancelled", `Listing #${listingId} was removed from the marketplace.`, result.hash));
+}
+
+async function updateVaultPreview(source = qs("#vault-quick-amount")) {
+  let assets;
+  try {
+    assets = parseUsdt(safeAmount(source.value));
+  } catch {
+    qs("#share-preview").textContent = "—";
+    return;
+  }
+  try {
+    const shares = state.vaultMode === "deposit" ? await previewDeposit(assets) : await previewWithdraw(assets);
+    if (source === qs("#vault-quick-amount")) {
+      qs("#receive-label").textContent = state.vaultMode === "deposit" ? "You receive" : "Shares burned";
+      qs("#share-preview").textContent = `${formatShares(shares)} tySHARE`;
+      qs("#yield-preview").textContent = "Not reported on-chain";
+    } else {
+      qs("#deposit-yield").textContent = `${formatShares(shares)} tySHARE`;
+    }
+  } catch {
+    qs("#share-preview").textContent = "Unavailable";
   }
 }
 
 function updateListingPreview() {
-  const model = qs("#listing-model").value;
   const price = Number(qs("#listing-price").value) || 0;
-  qs("#price-label").textContent = model === "fixed" ? "Daily price" : "Owner revenue share";
-  qs("#price-unit").textContent = model === "fixed" ? "BEM / day" : "% of yield";
-  const gross = model === "fixed" ? price * 14 : price;
-  const unit = model === "fixed" ? "BEM" : "% share";
-  qs("#listing-gross").textContent = `${format(gross, model === "fixed" ? 0 : 1)} ${unit}`;
-  qs("#listing-fee").textContent = `${format(gross * .015, 2)} ${unit}`;
-  qs("#listing-net").textContent = `${format(gross * .985, 2)} ${unit}`;
+  const days = Number(qs("#listing-min-days").value) || 0;
+  const gross = price * days;
+  const feeBps = Number(state.protocol?.platformFeeBps || 150n);
+  qs("#listing-gross").textContent = `${format(gross, 2)} USDT0`;
+  qs("#listing-fee").textContent = `${format(gross * feeBps / 10000, 2)} USDT0`;
+  qs("#listing-net").textContent = `${format(gross * (10000 - feeBps) / 10000, 2)} USDT0`;
 }
 
 let initialized = false;
 
 export function initTapeYield() {
-if (initialized) return;
-initialized = true;
+  if (initialized) return;
+  initialized = true;
 
-document.addEventListener("click", event => {
-  const pageButton = event.target.closest("[data-page]");
-  if (pageButton) navigate(pageButton.dataset.page);
+  document.addEventListener("click", async event => {
+    const pageButton = event.target.closest("[data-page]");
+    if (pageButton) navigate(pageButton.dataset.page);
+    const rentButton = event.target.closest("[data-rent]");
+    if (rentButton) showRent(rentButton.dataset.rent);
+    const listButton = event.target.closest("[data-list-miner]");
+    if (listButton) await openListing(listButton.dataset.listMiner);
+    const cancelButton = event.target.closest("[data-cancel-listing]");
+    if (cancelButton) await cancelListing(cancelButton.dataset.cancelListing);
+    const action = event.target.closest("[data-action]")?.dataset.action;
+    if (!action) return;
+    if (action === "close-modal") closeModals();
+    if (action === "connect-wallet") await connectWallet();
+    if (action === "open-deposit") { openModal("deposit-modal"); updateWalletUI(); await updateVaultPreview(qs("#deposit-amount")); }
+    if (action === "open-listing") await openListing();
+    if (action === "confirm-deposit") await submitVault("deposit", qs("#deposit-amount"));
+    if (action === "quick-vault-action") await submitVault(state.vaultMode, qs("#vault-quick-amount"));
+    if (action === "confirm-rental") await submitRental();
+  });
 
-  const rentButton = event.target.closest("[data-rent]");
-  if (rentButton) showRent(rentButton.dataset.rent);
+  qs("#wallet-button").addEventListener("click", connectWallet);
+  qs("#notifications-button").addEventListener("click", () => navigate("activity"));
+  qs("#modal-backdrop").addEventListener("click", closeModals);
+  qsa(".wallet-option").forEach(button => button.addEventListener("click", () => connectSelectedWallet(button.dataset.wallet)));
+  document.addEventListener("keydown", event => { if (event.key === "Escape") closeModals(); });
+  document.addEventListener("keydown", event => {
+    const target = event.target.closest?.('[data-rent][tabindex="0"]');
+    if (target && (event.key === "Enter" || event.key === " ")) {
+      event.preventDefault();
+      showRent(target.dataset.rent);
+    }
+  });
+  window.addEventListener("hashchange", () => navigate(location.hash.replace("#", ""), false));
 
-  const action = event.target.closest("[data-action]")?.dataset.action;
-  if (!action) return;
-  if (action === "close-modal") closeModals();
-  if (action === "connect-wallet") connectWallet();
-  if (action === "open-deposit") { openModal("deposit-modal"); updateWalletUI(); }
-  if (action === "open-listing") { if (state.connected) openModal("listing-modal"); else connectWallet(); }
-  if (action === "confirm-deposit") completeTransaction("deposit");
-  if (action === "quick-vault-action") completeTransaction(state.vaultMode);
-  if (action === "confirm-rental") completeTransaction("rental");
-  if (action === "claim-rewards" || action === "claim-single") completeTransaction("claim");
-});
+  qsa(".filter").forEach(button => button.addEventListener("click", () => {
+    qsa(".filter").forEach(element => element.classList.remove("active"));
+    button.classList.add("active");
+    renderMarket();
+  }));
+  qs("#market-search").addEventListener("input", renderMarket);
+  qs("#market-sort").addEventListener("change", renderMarket);
 
-qs("#wallet-button").addEventListener("click", () => connectWallet());
-qs("#notifications-button").addEventListener("click", () => navigate("activity"));
-qs("#modal-backdrop").addEventListener("click", closeModals);
-qsa(".wallet-option").forEach(button => button.addEventListener("click", () => connectSelectedWallet(button.dataset.wallet)));
-document.addEventListener("keydown", event => { if (event.key === "Escape") closeModals(); });
-document.addEventListener("keydown", event => {
-  const target = event.target.closest?.('[data-rent][tabindex="0"]');
-  if (target && (event.key === "Enter" || event.key === " ")) {
+  qsa("[data-vault-tab]").forEach(button => button.addEventListener("click", async () => {
+    state.vaultMode = button.dataset.vaultTab;
+    qsa("[data-vault-tab]").forEach(element => element.classList.toggle("active", element === button));
+    updateWalletUI();
+    await updateVaultPreview();
+  }));
+  qsa("[data-quick]").forEach(button => button.addEventListener("click", async () => {
+    qs("#vault-quick-amount").value = format(button.dataset.quick);
+    await updateVaultPreview();
+  }));
+  qs("#max-button").addEventListener("click", async event => {
     event.preventDefault();
-    showRent(target.dataset.rent);
-  }
-});
-window.addEventListener("hashchange", () => navigate(location.hash.replace("#", ""), false));
+    const value = state.vaultMode === "deposit" ? state.accountData?.usdt0Balance : state.accountData?.maxWithdraw;
+    qs("#vault-quick-amount").value = value ? formatUsdt(value, 6).replace(/,/g, "") : "0";
+    await updateVaultPreview();
+  });
+  qs("#vault-quick-amount").addEventListener("input", event => updateVaultPreview(event.target));
+  qs("#deposit-amount").addEventListener("input", event => updateVaultPreview(event.target));
+  qs("#rent-duration").addEventListener("input", updateRentalPreview);
+  qs("#listing-price").addEventListener("input", updateListingPreview);
+  qs("#listing-min-days").addEventListener("input", updateListingPreview);
+  qs("#listing-form").addEventListener("submit", async event => {
+    event.preventDefault();
+    try { await submitListing(); } catch (error) { showToast(error.message, "error"); }
+  });
+  qs("#mark-read").addEventListener("click", () => {
+    activities = activities.map(activity => ({ ...activity, unread: false }));
+    renderActivity();
+    showToast("Session notifications marked as read");
+  });
 
-qsa(".filter").forEach(button => button.addEventListener("click", () => {
-  qsa(".filter").forEach(el => el.classList.remove("active"));
-  button.classList.add("active");
-  renderMarket();
-}));
-qs("#market-search").addEventListener("input", renderMarket);
-qs("#market-sort").addEventListener("change", renderMarket);
-
-qsa("[data-vault-tab]").forEach(button => button.addEventListener("click", () => {
-  state.vaultMode = button.dataset.vaultTab;
-  qsa("[data-vault-tab]").forEach(el => el.classList.toggle("active", el === button));
-  updateWalletUI();
-}));
-qsa("[data-quick]").forEach(button => button.addEventListener("click", () => {
-  qs("#vault-quick-amount").value = format(button.dataset.quick);
-  updateVaultPreview();
-}));
-qs("#max-button").addEventListener("click", () => {
-  qs("#vault-quick-amount").value = state.connected ? formatUnits(state.usdt0Balance, 6) : "0";
-  updateVaultPreview();
-});
-qs("#vault-quick-amount").addEventListener("input", event => updateVaultPreview(event.target));
-qs("#deposit-amount").addEventListener("input", event => updateVaultPreview(event.target));
-qsa(".token-tabs button").forEach(button => button.addEventListener("click", () => {
-  qsa(".token-tabs button").forEach(el => el.classList.toggle("active", el === button));
-  qsa("#deposit-modal .amount-input span").forEach(el => el.textContent = button.textContent);
-}));
-
-qs("#listing-model").addEventListener("change", updateListingPreview);
-qs("#listing-price").addEventListener("input", updateListingPreview);
-qs("#listing-form").addEventListener("submit", event => { event.preventDefault(); completeTransaction("listing"); });
-qs("#mark-read").addEventListener("click", () => {
-  activities = activities.map(a => ({ ...a, unread: false }));
   renderActivity();
-  showToast("All TapeSend notifications marked as read");
-});
-
-qsa(".range-tabs button").forEach(button => button.addEventListener("click", () => {
-  qsa(".range-tabs button").forEach(el => el.classList.toggle("active", el === button));
-  showToast(`${button.textContent} performance range selected`);
-}));
-
-function init() {
   renderTopMiners();
   renderRecent();
   renderMarket();
   renderOwned();
   renderAllocation();
-  renderActivity();
   updateWalletUI();
-  restoreWallet();
-  updateVaultPreview();
-  updateVaultPreview(qs("#deposit-amount"));
   updateListingPreview();
   navigate(state.page, false);
-  setInterval(() => {
-    if (state.connected) refreshWalletData();
-  }, 30000);
-}
-
-init();
+  safeRefresh();
+  restoreWallet();
+  setInterval(() => safeRefresh(), 30_000);
 }
